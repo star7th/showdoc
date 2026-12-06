@@ -263,21 +263,7 @@ EOF
         cd $showdoc_dir_html/server || exit 1
         php index.php /api/update/dockerUpdateCode
     )
-    ## 延迟启动 mock 服务（降权运行：su-exec 切到低权用户 mockmock，绕过 pm2 直接跑 node，
-    ## HOME 指向 /tmp 避免 npm/pm2 写 $HOME；7123 非特权端口，无文件写入需求，降权无功能影响）
-    (
-        echo "Mock server starts in 30s..."
-        sleep 30
-        echo "Starting mock server..."
-        cd $showdoc_dir/mock/ || exit 1
-        if command -v su-exec >/dev/null 2>&1 && id mockmock >/dev/null 2>&1; then
-            exec su-exec mockmock:mockmock env HOME=/tmp node index.js
-        else
-            ## 兜底：无 su-exec 或用户时保持旧行为
-            npm run start
-        fi
-    ) &
-    pids+=("$!")
+    ## 不再启动 mock 服务：Mock 响应改由 PHP 的 MockTemplate 生成（server/app/Common/Helper/MockTemplate.php），不需要 Node 进程
 
     ## 启动 supervisor 服务
     echo

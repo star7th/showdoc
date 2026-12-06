@@ -6,13 +6,18 @@ use App\Common\BaseController;
 use App\Model\Mock;
 use App\Model\Page;
 use App\Model\User;
-use App\Common\Helper\HttpHelper;
-use App\Common\Helper\Env;
+use App\Common\Helper\MockTemplate;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface as Response;
 
 class MockController extends BaseController
 {
+    /** Mock 模板校验失败的原因 => 中文文案（后端无多语言；前端按 error_key 显示 i18n 文案） */
+    private const MOCK_TEMPLATE_ERRORS = [
+        'too_large' => 'Mock 模板过大，最大 256KB',
+        'invalid_json' => 'Mock 模板必须是符合 json 语法的对象、数组或非空字符串，不能是数字、true/false、null',
+        'too_many_placeholders' => 'Mock 模板里的 @占位符 过多，最多 10000 个',
+    ];
     /**
      * 添加/更新Mock数据
      * 
@@ -70,15 +75,13 @@ class MockController extends BaseController
 
         $itemId = (int) $page['item_id'];
 
-        // 验证JSON格式
-        $json = json_decode(htmlspecialchars_decode($template));
-        if (!$json) {
-            return $this->error($response, 10101, '为了服务器安全，只允许写符合json语法的字符串');
-        }
-
-        // mockjs 占位符参数存在 eval 求值面，入库前做白名单校验（与 mock-server JS 侧等价）
-        if (!self::mockTemplateIsSafe(htmlspecialchars_decode($template))) {
-            return $this->error($response, 10101, '为了服务器安全，模板含不支持的mockjs语法，仅允许标准占位符与字面量参数');
+        // 验证JSON格式。模板只是一段预设 JSON，不再使用 mockjs，不需要再做占位符语法校验：
+        // 字符串值里的 `@名字` 由 MockTemplate 在输出时按写死的白名单表替换，其它写法原样返回文字。
+        // 这里的校验与输出时的渲染规则完全一致（合法 JSON、最外层为对象/数组/字符串、大小与占位符数量不超限），
+        // 保证能保存的模板一定能访问；error_key 供前端按当前语言显示文案
+        $errorKey = MockTemplate::check(htmlspecialchars_decode($template));
+        if ($errorKey !== null) {
+            return $this->error($response, 10101, self::MOCK_TEMPLATE_ERRORS[$errorKey], 200, ['error_key' => 'mock_' . $errorKey]);
         }
 
         // 生成唯一key
@@ -163,37 +166,7 @@ class MockController extends BaseController
             return $response->withStatus(404);
         }
 
-        $template = $mock['template'];
-        $mockHost = Env::get('MOCK_HOST', '127.0.0.1');
-        $mockPort = Env::get('MOCK_PORT', '7123');
-
-        // 转发前兜底校验（覆盖历史库存/旁路写入的数据）
-        if (!self::mockTemplateIsSafe(htmlspecialchars_decode($template))) {
-            $response->getBody()->write('为了服务器安全，模板含不支持的mockjs语法，仅允许标准占位符与字面量参数');
-            return $response->withStatus(400);
-        }
-
-        // 调用Mock服务
-        $res = HttpHelper::post("http://{$mockHost}:{$mockPort}/mock", [
-            'template' => htmlspecialchars_decode($template),
-        ]);
-
-        if ($res) {
-            $json = json_decode($res, true);
-            if (!$json) {
-                $response->getBody()->write('为了服务器安全，只允许写符合json语法的字符串');
-                return $response->withStatus(400);
-            }
-
-            // 直接使用原始 JSON 数据
-
-            // 使用 json_encode 重新编码，确保安全（会自动转义所有特殊字符）
-            $response->getBody()->write(json_encode($json, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
-            return $response->withHeader('Content-Type', 'application/json');
-        } else {
-            $response->getBody()->write('mock服务暂时不可用。网站管理员安装完showdoc后需要另行安装mock服务，详情请打开https://www.showdoc.com.cn/help');
-            return $response->withStatus(503);
-        }
+        return $this->writeMockResponse($response, (string) $mock['template']);
     }
 
     /**
@@ -220,110 +193,44 @@ class MockController extends BaseController
             return $response->withStatus(404);
         }
 
-        $template = $mock['template'];
-        $mockHost = Env::get('MOCK_HOST', '127.0.0.1');
-        $mockPort = Env::get('MOCK_PORT', '7123');
+        $result = $this->writeMockResponse($response, (string) $mock['template']);
 
-        // 转发前兜底校验（覆盖历史库存/旁路写入的数据）
-        if (!self::mockTemplateIsSafe(htmlspecialchars_decode($template))) {
-            $response->getBody()->write('为了服务器安全，模板含不支持的mockjs语法，仅允许标准占位符与字面量参数');
-            return $response->withStatus(400);
+        // 增加查看次数（渲染成功才计数；旧实现只要 mock 服务有返回就计数，这里更严格）
+        if ($result->getStatusCode() === 200) {
+            Mock::incrementViewTimes((int) $mock['id']);
         }
 
-        // 调用Mock服务
-        $res = HttpHelper::post("http://{$mockHost}:{$mockPort}/mock", [
-            'template' => htmlspecialchars_decode($template),
-        ]);
-
-        if ($res) {
-            // 增加查看次数
-            Mock::incrementViewTimes($mock['id']);
-
-            $json = json_decode($res, true);
-            if (!$json) {
-                $response->getBody()->write('为了服务器安全，只允许写符合json语法的字符串');
-                return $response->withStatus(400);
-            }
-
-            // 直接使用原始 JSON 数据
-
-            // 使用 json_encode 重新编码，确保安全（会自动转义所有特殊字符）
-            $response->getBody()->write(json_encode($json, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
-            return $response->withHeader('Content-Type', 'application/json');
-        } else {
-            $response->getBody()->write('mock服务暂时不可用。网站管理员安装完showdoc后需要另行安装mock服务，详情请打开https://www.showdoc.com.cn/help');
-            return $response->withStatus(503);
-        }
+        return $result;
     }
 
     /**
-     * mock 模板白名单校验（与 mock-server index.js 的 JS 侧逻辑等价）
-     * 背景：mockjs 对占位符 @xxx(参数) 的参数会拼接进 eval 求值，
-     * 白名单要求参数只能是：数字 / 单双引号字符串 / 裸标识符 token（纯变量引用，无调用面）/
-     * true / false / null / 字面量数组（如 @pick([1,2,3])，元素仅限 数字/字符串/true/false/null），逗号分隔。
-     * 拒绝：反引号（tagged template 无括号调用面）、\u 转义、
-     * 占位符名后跟 . 或 [（属性链，如 constructor）、任何无法按字面量完整解析的参数。
-     * 在 json_decode 后的解码形态上递归校验所有字符串值；
-     * 属性名修饰符（如 "list|1-10"）不参与占位符求值，不影响。
+     * 渲染 mock 模板并写出响应。
+     * 模板是用户预设的 JSON：原样返回，只把字符串值里不带参数的 `@名字`（写死的白名单表）替换成随机值，
+     * 见 App\Common\Helper\MockTemplate。不再转发给 mockjs / mock 服务。
+     * 开源版没有敏感词库（BadKeywords），所以不做敏感词替换，其余与主版一致。
+     *
+     * @param Response $response
+     * @param string $template 模板原文（入库时经过 htmlspecialchars）
+     * @return Response
      */
-    private static function mockTemplateIsSafe(string $tpl): bool
+    private function writeMockResponse(Response $response, string $template): Response
     {
-        $decoded = json_decode($tpl, true);
-        if ($decoded === null && trim($tpl) !== 'null') {
-            return false;
+        $raw = htmlspecialchars_decode($template);
+        // 库存数据里的超大模板（保存接口现在会提前拒绝）：匿名接口，不渲染直接拒绝
+        if (strlen($raw) > MockTemplate::MAX_BYTES) {
+            $response->getBody()->write('mock template too large');
+            return $response->withStatus(400);
         }
-        return self::mockValueIsSafe($decoded);
-    }
+        // 只处理「字符串值」（键名不处理）；渲染结果本身就是合法 JSON，直接输出，
+        // 不再解码后重新编码（那样 {} 会变成 []）
+        $json = MockTemplate::render($raw);
+        if ($json === null) {
+            $response->getBody()->write('为了服务器安全，只允许写符合json语法的字符串');
+            return $response->withStatus(400);
+        }
 
-    private static function mockValueIsSafe($value): bool
-    {
-        if (is_string($value)) {
-            return self::mockPlaceholderStringIsSafe($value);
-        }
-        if (is_array($value)) {
-            foreach ($value as $v) {
-                if (!self::mockValueIsSafe($v)) {
-                    return false;
-                }
-            }
-        }
-        return true; // 数字/布尔/null 无占位符求值面
-    }
-
-    private static function mockPlaceholderStringIsSafe(string $str): bool
-    {
-        if (strpos($str, '`') !== false) {
-            return false; // 反引号：tagged template 可无括号调用函数
-        }
-        if (preg_match('/\\\\u/i', $str)) {
-            return false; // 字面反斜杠u序列（含 \u0028 括号转义 payload）
-        }
-        // mockjs RE_PLACEHOLDER 的真实名字字符集（[^@#%&()?\s]+，允许数字开头、$、.、非 ASCII 等），
-        // 探测必须覆盖同一字符集，否则 @0(...)、@nàme(...) 等形态会绕过校验直达 eval
-        $anyName = '@[^@#%&()\?\s]+';
-        if (preg_match('/' . $anyName . '(?:\\.|\\[)/', $str)) {
-            return false; // 占位符名后跟 . 或 [：属性链访问
-        }
-        $name = '@[A-Za-z][A-Za-z0-9_]*(?:\\/[A-Za-z][A-Za-z0-9_]*)?';
-        $strLit = '\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"]|\\\\.)*"';
-        $num = '-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?';
-        // 裸 token：字母/_/$ 开头，另放行官方写法 \d+x\d+（如 200x100）与 #RRGGBB 颜色字面量；
-        // 字符集排除 . [ ] ( ) = ` ' " \\，无调用/属性链/赋值面
-        $bare = '[A-Za-z_$][A-Za-z0-9_$\\-]*|\\d+[xX]\\d+|#[0-9A-Fa-f]{3,8}';
-        // 数组字面量参数（@pick 官方用法）：元素仅限 数字/字符串/true/false/null
-        $arrElem = '(?:' . $strLit . '|' . $num . '|true|false|null)';
-        $arrLit = '\\[(?:' . $arrElem . '(?:\\s*,\\s*' . $arrElem . ')*)?\\]';
-        $arg = '(?:' . $strLit . '|' . $num . '|' . $arrLit . '|' . $bare . ')';
-        $args = $arg . '(?:\\s*,\\s*' . $arg . ')*';
-        $call = '/^(?:' . $name . '\\((?:' . $args . ')?\\))/';
-        if (!preg_match_all('/' . $anyName . '\\(/', $str, $m, PREG_OFFSET_CAPTURE)) {
-            return true; // 没有带参数的占位符，无 eval 面
-        }
-        foreach ($m[0] as $hit) {
-            if (!preg_match($call, substr($str, $hit[1]))) {
-                return false;
-            }
-        }
-        return true;
+        // 输出的 JSON 已带 JSON_HEX_* 转义（< > & " '），保证可以安全嵌入页面
+        $response->getBody()->write($json);
+        return $response->withHeader('Content-Type', 'application/json');
     }
 }

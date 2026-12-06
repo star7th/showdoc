@@ -94,7 +94,7 @@ interface Props {
 const props = defineProps<Props>()
 
 // Composables
-const { t } = useI18n()
+const { t, te } = useI18n()
 const route = useRoute()
 
 // Refs
@@ -142,7 +142,11 @@ const handleSave = async () => {
       Message.success(t('page.save_success'))
       props.onClose()
     } else {
-      await AlertModal(result.error_message || t('page.save_failed'))
+      // 后端校验失败时会带 error_key（如 mock_too_large），按当前语言显示文案；没有对应文案时退回后端的中文提示
+      const i18nKey = result.error_key ? `page.mock_error_${result.error_key}` : ''
+      await AlertModal(
+        i18nKey && te(i18nKey) ? t(i18nKey) : result.error_message || t('page.save_failed'),
+      )
     }
   } catch (error) {
     console.error('保存 Mock 配置失败:', error)

@@ -85,8 +85,13 @@ export default {
   mock_url_placeholder: 'Please enter Mock API address',
   mock_response: 'Mock Response',
   mock_response_placeholder: 'Please enter Mock response content',
-  mock_response_tips: 'This is the return result of the Mock interface. You can directly edit/paste a JSON string here. Supports MockJs syntax (click the help button below for more information). After entering, click save, and the Mock address will be automatically generated.',
+  mock_response_tips:
+    `This is the return result of the Mock interface. You can directly edit/paste a JSON string here. Placeholders without arguments from a fixed whitelist (e.g. {'@'}cname, {'@'}datetime, {'@'}uuid) in string values are replaced with random values; anything else is returned as-is. After entering, click save, and the Mock address will be automatically generated.`,
   mock_url_and_path: 'Mock Url and Path',
+  mock_error_invalid_json:
+    'The mock template must be a valid JSON object, array or non-empty string (the top level cannot be a number, true/false, null or an empty string)',
+  mock_error_too_large: 'The mock template is too large (max 256KB)',
+  mock_error_too_many_placeholders: `Too many {'@'}placeholders in the mock template (max 10000)`,
   mock_match_mode: 'Match Mode',
   mock_exact_match: 'Exact Match',
   mock_regex_match: 'Regex',

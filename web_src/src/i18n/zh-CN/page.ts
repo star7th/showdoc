@@ -90,8 +90,13 @@ export default {
   mock_url_placeholder: '请输入 Mock API 地址',
   mock_response: 'Mock 响应',
   mock_response_placeholder: '请输入 Mock 响应内容',
-  mock_response_tips: '这里填写的是Mock接口的返回结果。你可以直接编辑/粘贴一段json字符串，支持使用MockJs语法（关于MockJs语法,可以查看下方的帮助说明按钮）。输入完毕后，点击保存，就会自动生成Mock地址',
+  mock_response_tips:
+    `这里填写的是Mock接口的返回结果。你可以直接编辑/粘贴一段json字符串，字符串里可以写 {'@'}cname、{'@'}datetime、{'@'}uuid 这类不带参数的占位符（仅支持固定白名单），返回时会自动替换成随机值；其它写法会原样返回。输入完毕后，点击保存，就会自动生成Mock地址`,
   mock_url_and_path: 'Mock Url和路径',
+  mock_error_invalid_json:
+    'Mock 模板必须是符合 JSON 语法的对象、数组或非空字符串（最外层不能是数字、true/false、null 或空串）',
+  mock_error_too_large: 'Mock 模板过大，最大 256KB',
+  mock_error_too_many_placeholders: `Mock 模板里的 {'@'}占位符 过多，最多 10000 个`,
   mock_match_mode: '匹配方式',
   mock_exact_match: '精确匹配',
   mock_regex_match: '正则表达式',
