@@ -58,7 +58,19 @@ class Database
         // PDO SQLite 驱动默认 busy_timeout 即为 60s（php-src 写死 60000ms），
         // 这里显式设置同值以保持行为可控、不依赖驱动隐式默认值。
         // busy_timeout 是连接级参数，PHP-FPM 每个请求新建连接，须在连接建立时设置。
+        //
+        // WAL 模式：读写不再互斥，写入不再阻塞并发读。
+        // journal_mode 是库文件级持久属性，设置一次即永久生效；
+        // 这里每个连接幂等地设置一次也无副作用，且能覆盖升级后首次运行的老库。
+        // 注意：WAL 会产生 -wal/-shm 伴生文件，备份/迁移时须三文件一起拷贝，
+        // 或先执行 PRAGMA wal_checkpoint(TRUNCATE) 合并后再拷主库文件。
         if ($driver === 'sqlite') {
+            try {
+                $capsule->getConnection()->statement('PRAGMA journal_mode = WAL');
+            } catch (\Throwable $e) {
+                // PRAGMA 失败不应阻断应用启动（如 NFS 等不支持 WAL 的文件系统，回退默认模式）
+                error_log('SQLite WAL mode setup failed: ' . $e->getMessage());
+            }
             try {
                 $capsule->getConnection()->statement('PRAGMA busy_timeout = 60000');
             } catch (\Throwable $e) {
