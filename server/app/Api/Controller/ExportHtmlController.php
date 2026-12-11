@@ -271,8 +271,8 @@ class ExportHtmlController extends BaseController
         // Markdown转HTML
         $htmlContent = $parsedown->text($pageContent);
 
-        // 转义还原（数据库内容经过了html转义，需还原以正确显示）
-        $htmlContent = htmlspecialchars_decode($htmlContent);
+        // 编码输出（数据库内容已转义，Parsedown 后再整体 HTML 编码，防止注入标签复活）
+        $htmlContent = htmlspecialchars($htmlContent, ENT_QUOTES, 'UTF-8');
 
         // HTML安全过滤
         $htmlContent = $this->sanitizeHtml($htmlContent);

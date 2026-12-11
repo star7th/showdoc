@@ -48,7 +48,7 @@ class PageController extends BaseController
         }
         $parsedown = new \Parsedown();
         $pageHtml  = $parsedown->text($content);
-        $pageHtml  = htmlspecialchars_decode($pageHtml, ENT_QUOTES, 'UTF-8');
+        $pageHtml  = htmlspecialchars($pageHtml, ENT_QUOTES, 'UTF-8');
 
         $html  = '';
         $html .= '<h2>' . htmlspecialchars($item->item_name ?? '', ENT_QUOTES, 'UTF-8') . '</h2>';
