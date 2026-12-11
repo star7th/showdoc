@@ -3,6 +3,7 @@
 namespace App\Home\Controller;
 
 use App\Common\BaseController;
+use App\Common\Helper\MarkdownSanitizer;
 use App\Model\Item;
 use App\Model\Page;
 use Illuminate\Database\Capsule\Manager as DB;
@@ -47,8 +48,12 @@ class PageController extends BaseController
             require_once __DIR__ . '/../../Common/Vendor/Parsedown.php';
         }
         $parsedown = new \Parsedown();
-        $pageHtml  = $parsedown->text($content);
-        $pageHtml  = htmlspecialchars($pageHtml, ENT_QUOTES, 'UTF-8');
+        $pageHtml = $parsedown->text($content);
+        // 数据库内容为实体转义态，先解码还原富文本（内嵌 HTML 是产品设计），
+        // decode 会复活转义态里的恶意标签，随后必须过输出侧白名单清洗防 XSS
+        // （公开单页是游客可访问的，防护不能依赖登录态）
+        $pageHtml = htmlspecialchars_decode($pageHtml, ENT_QUOTES);
+        $pageHtml = MarkdownSanitizer::sanitizeRenderedHtml($pageHtml);
 
         $html  = '';
         $html .= '<h2>' . htmlspecialchars($item->item_name ?? '', ENT_QUOTES, 'UTF-8') . '</h2>';

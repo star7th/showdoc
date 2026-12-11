@@ -79,6 +79,63 @@ class MarkdownSanitizer
         return true;
     }
 
+    /**
+     * 净化「渲染后的 HTML 输出」（Parsedown 渲染结果 / 导出 HTML）。
+     *
+     * 背景：入库内容是 htmlspecialchars 转义态，渲染链路（公开单页 SEO、
+     * 导出 HTML）需要 htmlspecialchars_decode 还原富文本（内嵌 HTML 是
+     * 产品设计），decode 后恶意标签会复活，因此必须在 decode 之后过一遍
+     * 输出侧白名单清洗：
+     *  1. 整块移除 script/iframe/object/embed 等危险标签对（含内容），
+     *     并删除残留的同类单标签；
+     *  2. 剥除所有 on* 事件属性；
+     *  3. href/src 等 URL 属性复用 isSafeUrl 协议白名单
+     *     （http(s)/mailto/tel/ftp 与相对路径放行，javascript:/data: 等替换为 #），
+     *     判定前先实体解码，与浏览器同口径。
+     * 常规排版标签（table/div/p/a/img/b 等）不受影响。
+     */
+    public static function sanitizeRenderedHtml(string $html): string
+    {
+        // 1. 整块移除危险标签对（含内容）
+        $html = (string) preg_replace(
+            '~<\s*(script|iframe|object|embed|form|base|noscript|template|frameset|svg|math|xmp|noembed|plaintext)\b[^>]*>.*?<\s*/\s*\1\s*>~is',
+            '',
+            $html
+        );
+        // 1b. 删除残留的同类单标签（未闭合/自闭合）与 meta/link/style
+        $html = (string) preg_replace(
+            '~<\s*/?\s*(script|iframe|object|embed|base|meta|link|style)\b[^>]*/?>~is',
+            '',
+            $html
+        );
+
+        // 2. 剥除 on* 事件属性（含单双引号与无引号形态）
+        $html = (string) preg_replace(
+            '~\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)~i',
+            '',
+            $html
+        );
+
+        // 3. URL 属性协议白名单（判定前实体解码，与浏览器同口径）
+        $html = (string) preg_replace_callback(
+            '~(href|src|action|formaction|xlink:href|poster)\s*=\s*(["\'])(.*?)\2~is',
+            function (array $m) {
+                return $m[1] . '=' . $m[2] . (self::isSafeUrl($m[3]) ? $m[3] : '#') . $m[2];
+            },
+            $html
+        );
+        // 无引号形态兜底
+        $html = (string) preg_replace_callback(
+            '~(href|src|action|formaction|xlink:href|poster)\s*=\s*([^\s>]+)~i',
+            function (array $m) {
+                return $m[1] . '=' . (self::isSafeUrl($m[2]) ? $m[2] : '#');
+            },
+            $html
+        );
+
+        return $html;
+    }
+
     // ------------------------------------------------------------------
 
     /** 去除 NUL 字节（防截断/绕过），保留换行 */

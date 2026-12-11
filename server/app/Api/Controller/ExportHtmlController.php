@@ -8,6 +8,7 @@ use App\Model\Item;
 use App\Model\Member;
 use App\Model\ItemChangeLog;
 use App\Common\Helper\Convert;
+use App\Common\Helper\MarkdownSanitizer;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface as Response;
 
@@ -271,8 +272,11 @@ class ExportHtmlController extends BaseController
         // Markdown转HTML
         $htmlContent = $parsedown->text($pageContent);
 
-        // 编码输出（数据库内容已转义，Parsedown 后再整体 HTML 编码，防止注入标签复活）
-        $htmlContent = htmlspecialchars($htmlContent, ENT_QUOTES, 'UTF-8');
+        // 数据库内容为实体转义态，先解码还原富文本（内嵌 HTML 是产品设计），
+        // decode 会复活转义态里的恶意标签，随后必须过输出侧白名单清洗防 XSS；
+        // 与 PageController 同口径（见 MarkdownSanitizer::sanitizeRenderedHtml）
+        $htmlContent = htmlspecialchars_decode($htmlContent, ENT_QUOTES);
+        $htmlContent = MarkdownSanitizer::sanitizeRenderedHtml($htmlContent);
 
         // HTML安全过滤
         $htmlContent = $this->sanitizeHtml($htmlContent);
