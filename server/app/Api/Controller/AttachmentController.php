@@ -141,6 +141,12 @@ class AttachmentController extends BaseController
         $itemId = $this->getParam($request, 'item_id', 0);
         $pageId = $this->getParam($request, 'page_id', 0);
 
+        // 图片绑定到项目时，校验项目编辑权限（与 attachmentUpload 同口径；
+        // 不传 item_id 上传到自己空间的用法不受影响）
+        if ($itemId > 0 && !$this->checkItemEdit($uid, (int) $itemId)) {
+            return $this->error($response, 10103, '您没有编辑权限');
+        }
+
         // 检查文件是否存在
         $uploadedFiles = $request->getUploadedFiles();
         if (empty($uploadedFiles['editormd-image-file'])) {
