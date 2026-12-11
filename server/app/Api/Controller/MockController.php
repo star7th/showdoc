@@ -187,10 +187,22 @@ class MockController extends BaseController
             return $response->withStatus(400);
         }
 
+        // 与 infoByPageId 保持一致的可见性校验：非严格模式取当前用户（游客 uid=0），
+        // 公开项目照常放行；私有/密码项目游客不可读（密码项目可带 _item_pwd 参数）。
+        $user = [];
+        $this->requireLoginUser($request, $response, $user, false); // 非严格模式，允许未登录
+        $uid = (int) ($user['uid'] ?? 0);
+
         $mock = Mock::findByItemIdAndPath($itemId, $path);
         if (!$mock) {
             $response->getBody()->write('no such path');
             return $response->withStatus(404);
+        }
+
+        // 权限检查（与 infoByPageId 同一套 checkItemVisit）
+        if (!$this->checkItemVisit($uid, (int) $mock['item_id'], '')) {
+            $response->getBody()->write('no permission');
+            return $response->withStatus(403);
         }
 
         $result = $this->writeMockResponse($response, (string) $mock['template']);
