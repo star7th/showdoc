@@ -66,6 +66,23 @@ class AgentController extends BaseController
      *
      * @return array ['uid' => int, 'guest_token' => ?string, 'is_guest' => bool]
      */
+    /**
+     * 把 JSON body 里的 _item_pwd 补进 $_REQUEST
+     *
+     * checkItemVisit() 的项目密码校验只读 $_REQUEST（query / 表单），
+     * 而本控制器接口走 POST + JSON body（含 SSE），前端放在 body 里的
+     * _item_pwd 读不到，会导致游客密码正确仍报 10303。在各入口先补齐。
+     */
+    private function mergeItemPwdFromJsonBody(Request $request): void
+    {
+        if (!isset($_REQUEST['_item_pwd'])) {
+            $pwd = trim((string) $this->getParam($request, '_item_pwd', ''));
+            if ($pwd !== '') {
+                $_REQUEST['_item_pwd'] = $pwd;
+            }
+        }
+    }
+
     private function resolveUserId(Request $request): array
     {
         $uid = 0;
@@ -293,6 +310,7 @@ class AgentController extends BaseController
      */
     public function sessionLoad(Request $request, Response $response): Response
     {
+        $this->mergeItemPwdFromJsonBody($request);
         $itemId    = (int) $this->getParam($request, 'item_id', 0);
         $sessionId = (int) $this->getParam($request, 'session_id', 0);
 
@@ -411,6 +429,7 @@ class AgentController extends BaseController
      */
     public function sessionNew(Request $request, Response $response): Response
     {
+        $this->mergeItemPwdFromJsonBody($request);
         $itemId = (int) $this->getParam($request, 'item_id', 0);
 
         // 解析用户身份
@@ -469,6 +488,7 @@ class AgentController extends BaseController
      */
     public function sessionReset(Request $request, Response $response): Response
     {
+        $this->mergeItemPwdFromJsonBody($request);
         $sessionId = (int) $this->getParam($request, 'session_id', 0);
         if ($sessionId <= 0) {
             return $this->error($response, 10101, '会话ID不能为空');
@@ -514,6 +534,7 @@ class AgentController extends BaseController
      */
     public function sessionList(Request $request, Response $response): Response
     {
+        $this->mergeItemPwdFromJsonBody($request);
         $itemId = (int) $this->getParam($request, 'item_id', 0);
 
         $identity    = $this->resolveUserId($request);
@@ -557,6 +578,7 @@ class AgentController extends BaseController
      */
     public function sessionDelete(Request $request, Response $response): Response
     {
+        $this->mergeItemPwdFromJsonBody($request);
         $sessionId = (int) $this->getParam($request, 'session_id', 0);
         if ($sessionId <= 0) {
             return $this->error($response, 10101, '会话ID不能为空');
@@ -606,6 +628,7 @@ class AgentController extends BaseController
      */
     public function config(Request $request, Response $response): Response
     {
+        $this->mergeItemPwdFromJsonBody($request);
         $itemId = (int) $this->getParam($request, 'item_id', 0);
 
         $identity = $this->resolveUserId($request);
@@ -686,6 +709,7 @@ class AgentController extends BaseController
      */
     public function feedback(Request $request, Response $response): Response
     {
+        $this->mergeItemPwdFromJsonBody($request);
         $msgId    = (int) $this->getParam($request, 'msg_id', 0);
         $feedback = (int) $this->getParam($request, 'feedback', 0);
 
@@ -753,6 +777,7 @@ class AgentController extends BaseController
      */
     public function agent(Request $request, Response $response): Response
     {
+        $this->mergeItemPwdFromJsonBody($request);
 
         // ── 1. 解析参数 ──────────────────────────────────────
         $message   = trim((string) $this->getParam($request, 'message', ''));
