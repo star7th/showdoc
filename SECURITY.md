@@ -10,7 +10,9 @@ Before reporting, you can test the latest release or the latest master branch co
 
 ## Reporting a Vulnerability
 
-Please contact email xing7th#gmail.com (change # into @)   report the vulnerability. We will reply to you by email
+Preferred: use GitHub's private reporting form (Security tab -> Advisories -> Report a vulnerability). The report is only visible to the maintainers until it is published.
+
+You can also contact email xing7th#gmail.com (change # into @). We will reply to you by email
 
 
 # 安全策略
@@ -23,4 +25,6 @@ Please contact email xing7th#gmail.com (change # into @)   report the vulnerabil
 
 ## 报告漏洞
 
-请联系电子邮件xing7th#gmail.com（将#更改为@）报告该漏洞。我们将通过电子邮件回复你
+推荐使用 GitHub 的私密报告入口（Security 标签页 -> Advisories -> Report a vulnerability），报告在发布前仅维护者可见。
+
+也可以联系电子邮件xing7th#gmail.com（将#更改为@）报告该漏洞。我们将通过电子邮件回复你
