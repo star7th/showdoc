@@ -141,8 +141,16 @@ class AttachmentController extends BaseController
         $itemId = $this->getParam($request, 'item_id', 0);
         $pageId = $this->getParam($request, 'page_id', 0);
 
-        // 图片绑定到项目时，校验项目编辑权限（与 attachmentUpload 同口径；
-        // 不传 item_id 上传到自己空间的用法不受影响）
+        // 安全说明：请求里的 item_id 是客户端传的，可能被用户伪造，不要信任。
+        // 传了 page_id 时，一律根据 page_id 从 page 表反查页面真实所属的 item_id 再做鉴权，
+        // 防止用自己的 item_id 把附件注入他人页面；不传 item_id 上传到自己空间的用法不受影响
+        if ($pageId > 0) {
+            $page = DB::table('page')->where('page_id', $pageId)->first();
+            if (!$page) {
+                return $this->error($response, 10101, '页面不存在');
+            }
+            $itemId = (int) ($page->item_id ?? 0);
+        }
         if ($itemId > 0 && !$this->checkItemEdit($uid, (int) $itemId)) {
             return $this->error($response, 10103, '您没有编辑权限');
         }
@@ -224,6 +232,17 @@ class AttachmentController extends BaseController
         $uid = (int) ($loginUser['uid'] ?? 0);
         $itemId = $this->getParam($request, 'item_id', 0);
         $pageId = $this->getParam($request, 'page_id', 0);
+
+        // 安全说明：请求里的 item_id 是客户端传的，可能被用户伪造，不要信任。
+        // 传了 page_id 时，一律根据 page_id 从 page 表反查页面真实所属的 item_id，
+        // 再以反查结果做鉴权并落库，防止用自己的 item_id 把附件注入他人页面
+        if ($pageId > 0) {
+            $page = DB::table('page')->where('page_id', $pageId)->first();
+            if (!$page) {
+                return $this->error($response, 10101, '页面不存在');
+            }
+            $itemId = (int) ($page->item_id ?? 0);
+        }
 
         // 如果附件是要上传绑定到某个页面，那么检验项目权限
         if ($pageId > 0 || $itemId > 0) {
@@ -310,17 +329,14 @@ class AttachmentController extends BaseController
         // 获取页面的附件列表
         $files = \App\Model\FilePage::getPageAttachments($pageId);
 
-        if (!empty($files)) {
-            // 获取第一个文件的 item_id 用于权限检查
-            $firstFile = DB::table('file_page')
-                ->where('page_id', $pageId)
-                ->first();
-            if ($firstFile) {
-                $itemId = (int) ($firstFile->item_id ?? 0);
-                if (!$this->checkItemVisit($uid, $itemId)) {
-                    return $this->error($response, 10103, '您没有访问权限');
-                }
-            }
+        // 安全说明：请求里的 item_id 和 file_page 里的 item_id 都可能被伪造，不要信任。
+        // 一律根据 page_id 从 page 表反查页面真实所属的 item_id 再做访问鉴权
+        $itemId = (int) (DB::table('page')->where('page_id', $pageId)->value('item_id') ?? 0);
+        if ($itemId <= 0) {
+            return $this->error($response, 10103, '页面不存在');
+        }
+        if (!$this->checkItemVisit($uid, $itemId)) {
+            return $this->error($response, 10103, '您没有访问权限');
         }
 
         // 构建返回数据

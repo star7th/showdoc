@@ -204,8 +204,8 @@ class Attachment
             return false;
         }
 
-        // 与旧版保持一致的 sign 生成规则
-        $sign = md5($url . time() . rand());
+        // 生成 sign（用公共随机函数，CSPRNG，与原 md5 位数一致）
+        $sign = \App\Common\Helper\FileHelper::getRandStr(32);
 
         // 写入 upload_file 表
         $fileId = DB::table('upload_file')->insertGetId([

@@ -593,6 +593,16 @@ class OpenController extends BaseController
         }
         $uid = (int) ($item->uid ?? 0);
 
+        // 安全说明：请求里的 page_id 是客户端传的，可能被伪造，不要信任。
+        // 传了 page_id 时，根据 page_id 从 page 表反查所属项目，必须与 api_key 对应的项目一致，
+        // 防止把附件注入他人页面
+        if ($pageId > 0) {
+            $pageItemId = (int) (DB::table('page')->where('page_id', $pageId)->value('item_id') ?? 0);
+            if ($pageItemId !== (int) $itemId) {
+                return $this->error($response, 10101, 'page_id 不属于该项目');
+            }
+        }
+
         // 获取上传的文件
         $uploadedFiles = $request->getUploadedFiles();
         if (empty($uploadedFiles['file'])) {
