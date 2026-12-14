@@ -84,7 +84,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import request from '@/utils/request'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import AlertModal from '@/components/AlertModal'
 import CommonModal from '@/components/CommonModal.vue'
 import CommonButton from '@/components/CommonButton.vue'

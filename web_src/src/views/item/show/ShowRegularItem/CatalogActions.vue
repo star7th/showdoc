@@ -39,7 +39,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import request from '@/utils/request'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import AlertModal from '@/components/AlertModal'
 import PromptModal from '@/components/PromptModal/index'
 import RecycleModal from '@/views/modals/item/RecycleModal/index'

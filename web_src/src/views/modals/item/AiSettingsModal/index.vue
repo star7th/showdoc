@@ -123,7 +123,7 @@ import CommonTextarea from '@/components/CommonTextarea.vue'
 import CommonButton from '@/components/CommonButton.vue'
 import CommonSwitch from '@/components/CommonSwitch.vue'
 import { getItemDetail, getItemAiConfig, saveItemAiConfig } from '@/models/item'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 
 const { t } = useI18n()
 

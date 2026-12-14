@@ -45,7 +45,7 @@ import CommonModal from '@/components/CommonModal.vue'
 import CommonInput from '@/components/CommonInput.vue'
 import CommonButton from '@/components/CommonButton.vue'
 import request from '@/utils/request'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 
 const { t } = useI18n()
 

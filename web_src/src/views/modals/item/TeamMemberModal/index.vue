@@ -51,7 +51,7 @@ import CommonModal from '@/components/CommonModal.vue'
 import CommonTable from '@/components/CommonTable.vue'
 import ConfirmModal from '@/components/ConfirmModal'
 import AlertModal from '@/components/AlertModal'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import AddTeamMemberModalFunc from '@/views/modals/item/AddTeamMemberModal'
 import {
   getTeamMemberList,

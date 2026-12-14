@@ -33,7 +33,7 @@ import CommonModal from '@/components/CommonModal.vue'
 import CommonTable from '@/components/CommonTable.vue'
 import { getRecycleList, recoverPage } from '@/models/recycle'
 import ConfirmModal from '@/components/ConfirmModal'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import AlertModal from '@/components/AlertModal'
 
 const { t } = useI18n()

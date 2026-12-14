@@ -134,7 +134,7 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/store'
 import request from '@/utils/request'
 import { renderPageContent } from '@/models/page'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import EditorModal from '@/components/EditorModal.vue'
 import {
   apiTemplateZh,

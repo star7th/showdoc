@@ -231,7 +231,7 @@ import ItemAdd from './ItemAdd.vue'
 import ItemGroupCom from './ItemGroup.vue'
 import { checkPublicSquareEnabled } from '@/models/publicSquare'
 import CommonTop from '@/components/CommonTop.vue'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import Notify from '@/components/Notify.vue'
 import request from '@/utils/request'
 

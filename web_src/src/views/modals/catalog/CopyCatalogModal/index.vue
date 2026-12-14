@@ -53,7 +53,7 @@ import CommonModal from '@/components/CommonModal.vue'
 import CommonButton from '@/components/CommonButton.vue'
 import CommonSelector from '@/components/CommonSelector.vue'
 import request from '@/utils/request'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import AlertModal from '@/components/AlertModal'
 
 // Props

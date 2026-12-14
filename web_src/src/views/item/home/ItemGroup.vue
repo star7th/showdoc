@@ -111,7 +111,7 @@ import SortableList from '@/components/SortableList.vue'
 import { getGroupList, saveGroup, deleteGroup, saveGroupSort } from '@/models/itemGroup'
 import { getMyList } from '@/models/item'
 import ConfirmModal from '@/components/ConfirmModal'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import AlertModal from '@/components/AlertModal'
 
 const { t } = useI18n()

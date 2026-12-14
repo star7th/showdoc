@@ -28,7 +28,7 @@
 import { ref, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getFeedbackStat, submitFeedback as submitFeedbackApi } from '@/models/pageFeedback'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import CommonButton from '@/components/CommonButton.vue'
 
 // Props

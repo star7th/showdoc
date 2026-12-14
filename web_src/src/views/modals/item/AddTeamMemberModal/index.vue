@@ -58,7 +58,7 @@
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CommonModal from '@/components/CommonModal.vue'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import AlertModal from '@/components/AlertModal'
 import { saveTeamMember } from '@/models/team'
 import { getAllUser } from '@/models/user'

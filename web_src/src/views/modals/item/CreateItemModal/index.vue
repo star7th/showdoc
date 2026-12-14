@@ -118,7 +118,7 @@ import CommonSwitch from '@/components/CommonSwitch.vue'
 import { addItem, getItemDetail, updateItem } from '@/models/item'
 import { getGroupList } from '@/models/itemGroup'
 import AlertModal from '@/components/AlertModal'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 
 const { t } = useI18n()
 

@@ -55,7 +55,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CommonModal from '@/components/CommonModal.vue'
 import CommonTable from '@/components/CommonTable.vue'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import { getTeamItemMember, saveTeamItemMember, getCatalogList } from '@/models/team'
 
 const { t } = useI18n()

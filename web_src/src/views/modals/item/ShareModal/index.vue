@@ -67,7 +67,7 @@ import CommonSwitch from '@/components/CommonSwitch.vue'
 import ConfirmModal from '@/components/ConfirmModal'
 import AlertModal from '@/components/AlertModal'
 import { copyToClipboard } from '@/utils/tools'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import request from '@/utils/request'
 
 const { t } = useI18n()

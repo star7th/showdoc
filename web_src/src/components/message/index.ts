@@ -1,4 +1,4 @@
-import myModal from './index.vue'
+import myModal from './Index.vue'
 import { createModalApp, destroyModalApp } from '@/utils/modalAppFactory'
 
 interface MessageOptions {

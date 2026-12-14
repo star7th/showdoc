@@ -73,7 +73,7 @@ import CommonButton from '@/components/CommonButton.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import LanguageToggle from '@/components/LanguageToggle.vue'
 import AlertModal from '@/components/AlertModal/index'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import { getServerHost, appendUrlParams } from '@/utils/system'
 import request from '@/utils/request'
 

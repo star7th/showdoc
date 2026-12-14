@@ -148,7 +148,7 @@ import { useI18n } from 'vue-i18n'
 import { useUserStore } from '@/store/user'
 import { getCommentList, addComment, deleteComment as deleteCommentApi } from '@/models/pageComment'
 import ConfirmModal from '@/components/ConfirmModal'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import CommonButton from '@/components/CommonButton.vue'
 import CommonTextarea from '@/components/CommonTextarea.vue'
 

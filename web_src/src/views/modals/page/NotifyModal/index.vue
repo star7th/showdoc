@@ -174,7 +174,7 @@ import CommonModal from '@/components/CommonModal.vue'
 import CommonButton from '@/components/CommonButton.vue'
 import CommonTextarea from '@/components/CommonTextarea.vue'
 import CommonTable from '@/components/CommonTable.vue'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import AlertModal from '@/components/AlertModal'
 import { getPageList, savePage, deletePage, getAllItemMemberList } from '@/models/subscription'
 

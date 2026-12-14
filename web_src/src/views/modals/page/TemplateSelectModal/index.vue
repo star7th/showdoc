@@ -128,7 +128,7 @@ import CommonButton from '@/components/CommonButton.vue'
 import CommonTable from '@/components/CommonTable.vue'
 import CommonTab from '@/components/CommonTab.vue'
 import ConfirmModal from '@/components/ConfirmModal/index'
-import Message from '@/components/Message'
+import Message from '@/components/message'
 import AlertModal from '@/components/AlertModal'
 import dayjs from 'dayjs'
 
