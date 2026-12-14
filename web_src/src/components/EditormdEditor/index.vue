@@ -1,5 +1,10 @@
 <template>
-  <div :id="editorId" class="main-editor"></div>
+  <div :id="editorId" class="main-editor">
+    <!-- 初始化失败时给用户可见提示，避免静默白屏 -->
+    <div v-if="initError" class="editor-init-error" style="padding: 20px; color: #e6a23c; font-size: 14px;">
+      {{ $t('common.load_failed') }}
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -115,6 +120,8 @@ const editorId = ref(props.id)
 const editorPathRef = ref('')
 const userToken = ref('')
 const mermaidLoaded = ref(false)
+// 编辑器初始化失败标记：渲染用户可见提示，不再静默白屏
+const initError = ref(false)
 
 // ============================================
 // 加载脚本和样式
@@ -836,7 +843,9 @@ graph LR
 
     emit('load', instance)
   } catch (error) {
-    // Initialization error
+    // 初始化失败：控制台打印完整错误 + 页面上显示提示，不再静默白屏
+    console.error('[EditormdEditor] initEditor failed:', error)
+    initError.value = true
   }
 }
 
@@ -847,7 +856,8 @@ onMounted(async () => {
   try {
     await initEditor()
   } catch (error) {
-    // init error
+    console.error('[EditormdEditor] init failed:', error)
+    initError.value = true
   }
 })
 
