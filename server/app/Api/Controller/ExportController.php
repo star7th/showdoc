@@ -59,8 +59,17 @@ class ExportController extends BaseController
 
         $uid = (int) ($user['uid'] ?? 0);
         $itemId = $this->getParam($request, 'item_id', 0);
-        $catId = $this->getParam($request, 'cat_id', 0);
+        $catIdParam = $this->getParam($request, 'cat_id');
+        $catIdParam = $catIdParam ?? ''; // null 保护：未传 cat_id 时按空串走整项目分支
         $pageId = $this->getParam($request, 'page_id', 0);
+
+        // cat_id 多值化：兼容整数 / 逗号分隔字符串 / 数组三形态
+        $catIds = array_values(array_unique(array_filter(array_map('intval', is_array($catIdParam) ? $catIdParam : explode(',', (string) $catIdParam)))));
+
+        // RD-02：多目录导出时忽略 page_id（单目录维持现状，page_id 优先）
+        if (count($catIds) > 1) {
+            $pageId = 0;
+        }
 
         // 权限检查
         if (!$this->checkItemEdit($uid, $itemId)) {
@@ -106,17 +115,20 @@ class ExportController extends BaseController
                 }
             }
             $pages[] = $page;
-        } elseif ($catId > 0) {
-            // 导出指定目录
-            if (!empty($allowedCatIds) && !in_array($catId, array_map('intval', $allowedCatIds))) {
-                return $this->error($response, 10302, '没有权限');
+        } elseif (!empty($catIds)) {
+            // 导出指定目录（支持多目录）
+            // 权限校验：allowed 非空时逐项严格校验，任一不通过即拒绝（allowed 空 = 不限权，语义不变）
+            if (!empty($allowedCatIds)) {
+                $allowed = array_flip(array_map('intval', $allowedCatIds));
+                foreach ($catIds as $oneCatId) {
+                    if (!isset($allowed[$oneCatId])) {
+                        return $this->error($response, 10302, '没有权限');
+                    }
+                }
             }
-            // 从菜单中找到指定目录
-            $found = $this->findCatalogInMenu($menu['catalogs'], $catId);
-            if ($found) {
-                $pages = $found['pages'] ?? [];
-                $catalogs = [$found];
-            }
+            // 按菜单树出现顺序收集选中目录子树；选中父目录时不再深入其子树（天然丢弃被父包含的子目录，RD-08 去重）
+            $this->collectCatalogsInMenuOrder($menu['catalogs'] ?? [], array_flip($catIds), $catalogs);
+            // RD-01：不再单独赋值 $pages，直属页面由 renderCatalogPages 在目录子树内渲染，避免双渲染
         } else {
             // 导出整个项目
             if (!empty($allowedCatIds)) {
@@ -247,6 +259,28 @@ class ExportController extends BaseController
         }
 
         return $data;
+    }
+
+    /**
+     * 按菜单树出现顺序收集选中的目录子树
+     * 遇到选中节点即整棵子树收集并停止下钻，因此其内部选中的后代节点被自然跳过（RD-08）
+     *
+     * @param array $catalogs 菜单目录树
+     * @param array $selected 选中目录 id 集合（array_flip 后的 map）
+     * @param array $out 输出结果（引用累加，保持菜单顺序）
+     */
+    private function collectCatalogsInMenuOrder($catalogs, $selected, array &$out): void
+    {
+        if (empty($catalogs)) {
+            return;
+        }
+        foreach ($catalogs as $catalog) {
+            if (isset($selected[(int) ($catalog['cat_id'] ?? 0)])) {
+                $out[] = $catalog;
+            } elseif (!empty($catalog['catalogs'])) {
+                $this->collectCatalogsInMenuOrder($catalog['catalogs'], $selected, $out);
+            }
+        }
     }
 
     /**

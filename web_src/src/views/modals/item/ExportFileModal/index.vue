@@ -29,16 +29,16 @@
               <div v-if="exportType === 2" class="form-group">
                 <label class="form-label">{{ $t('page.catalog') }}</label>
                 <CommonSelector
-                  v-model:value="catId"
+                  v-model:value="catIds"
+                  :multiple="true"
                   :placeholder="$t('page.catalog')"
                   :show-search="true"
                   :options="catalogOptions"
-                  @change="handleCatalogChange"
                 />
               </div>
 
-              <!-- 页面选择 -->
-              <div v-if="exportType === 2 && pages.length > 0" class="form-group">
+              <!-- 页面选择：多选目录时隐藏（RD-02 前端侧：多选与页面选择互斥） -->
+              <div v-if="exportType === 2 && catIds.length === 0 && pages.length > 0" class="form-group">
                 <label class="form-label">{{ $t('page.page_info') }}</label>
                 <CommonSelector
                   v-model:value="pageId"
@@ -82,7 +82,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CommonModal from '@/components/CommonModal.vue'
 import CommonTab, { TabItem } from '@/components/CommonTab.vue'
@@ -123,7 +123,7 @@ const show = ref(false)
 const loading = ref(false)
 const exportFormat = ref<string | number>('word')
 const exportType = ref<string | number>(1)
-const catId = ref<string | number>('')
+const catIds = ref<(string | number)[]>([])
 const pageId = ref<string | number>('0')
 const showMarkdown = ref(true)
 const catalogs = ref<any[]>([])
@@ -210,10 +210,16 @@ const getPages = async (catalogId: string) => {
   }
 }
 
-// 目录变化时获取页面
-const handleCatalogChange = (value: string) => {
-  getPages(value)
-}
+// 目录变化时（多选）：只要有选中目录即重置页面选择（RD-02）
+watch(
+  catIds,
+  val => {
+    if (val.length > 0) {
+      pageId.value = '0'
+    }
+  },
+  { deep: true }
+)
 
 // 检查 Markdown 导出限制
 const checkMarkdownLimit = async () => {
@@ -243,13 +249,20 @@ const handleExport = async () => {
   let url = ''
 
   if (exportFormat.value === 'word') {
-    const catIdParam = exportType.value === 1 ? '' : catId.value
-    url = appendUrlParams(`${host}/api/export/word`, {
+    // RD-09：整项目导出（exportType=1 或目录未选）时不拼 page_id
+    const params: Record<string, any> = {
       item_id: props.itemId,
-      cat_id: catIdParam,
-      page_id: pageId.value,
       user_token: userToken
-    })
+    }
+    if (exportType.value === 2) {
+      if (catIds.value.length > 0) {
+        params.cat_id = catIds.value.join(',')
+      } else {
+        params.cat_id = ''
+        params.page_id = pageId.value
+      }
+    }
+    url = appendUrlParams(`${host}/api/export/word`, params)
   } else if (exportFormat.value === 'markdown') {
     url = appendUrlParams(`${host}/api/export/markdown`, {
       item_id: props.itemId,
