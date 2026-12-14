@@ -9,6 +9,14 @@
           @click="toOneItem(item)"
           class="item-list-one"
           :class="item.item_type == '1' || item.item_type == '3' ? 'shadow-hover' : ''"
+          @mouseenter="hoveredItemId = item.item_id"
+          @mouseleave="onRowMouseLeave"
+        >
+        <a-tooltip
+          :title="hasDescription(item) ? getDescription(item) : ''"
+          placement="top"
+          :mouse-enter-delay="0.4"
+          :visible="hoveredItemId === item.item_id && !suppressTooltip && !isDragging && hasDescription(item)"
         >
         <div
           class="item-list-one-block"
@@ -25,9 +33,9 @@
               v-if="item.is_star > 0"
               class="star-flag fas fa-star v3-color-yellow"
             ></i>
-            {{ item.item_name }}
+            <span>{{ item.item_name }}</span>
           </div>
-          <div class="right show-more float-right" @click.stop="() => {}">
+          <div class="right show-more float-right" @click.stop="() => {}" @mouseenter="suppressTooltip = true" @mouseleave="suppressTooltip = false">
             <CommonDropdownMenu
               :list="getMenuItems(item)"
               trigger="hover"
@@ -41,6 +49,7 @@
             </CommonDropdownMenu>
           </div>
         </div>
+        </a-tooltip>
         <div
           class="item-list-one-block-bg"
           :class="item.item_type == '1' || item.item_type == '3'
@@ -93,6 +102,15 @@ const props = defineProps<{
 // 数据状态
 const loading = ref(false)
 const opItemRow = ref<any>({ item_domain: '', item_id: 0 })
+
+// tooltip 受控状态：当前悬停的行 id、是否悬停在操作按钮区、是否拖拽中
+const hoveredItemId = ref<number | string | null>(null)
+const suppressTooltip = ref(false)
+const isDragging = ref(false)
+
+const onRowMouseLeave = () => {
+  hoveredItemId.value = null
+}
 
 // 生成菜单项
 const getMenuItems = (item: any): DropdownMenuItem[] => {
@@ -334,6 +352,19 @@ const handleExit = async (item_id: number) => {
   Message.success(t('common.op_success'))
 }
 
+// 获取项目描述（纯文本，最多 100 字，换行折叠为空格）
+const hasDescription = (item: any): boolean => {
+  const d = String(item.item_description || '').trim().toLowerCase()
+  return !!d && d !== 'undefined' && d !== 'null'
+}
+const getDescription = (item: any): string => {
+  const desc = String(item.item_description || '').replace(/\s*[\r\n]+\s*/g, ' ').trim()
+  if (desc.length > 100) {
+    return desc.slice(0, 100) + '…'
+  }
+  return desc
+}
+
 // 拖动排序结束
 const onDropEnd = async ({ oldIndex, newIndex }: { oldIndex: number, newIndex: number }) => {
   if (oldIndex === newIndex) return
@@ -377,7 +408,13 @@ onMounted(() => {
       ghostClass: 'sortable-ghost',
       dragClass: 'sortable-drag',
       chosenClass: 'sortable-chosen',
+      onStart: () => {
+        isDragging.value = true
+        suppressTooltip.value = true
+      },
       onEnd: (evt: any) => {
+        isDragging.value = false
+        suppressTooltip.value = false
         const { newIndex, oldIndex } = evt
         if (oldIndex !== newIndex && newIndex !== null) {
           onDropEnd({ oldIndex, newIndex })
@@ -391,6 +428,10 @@ onBeforeUnmount(() => {
   if (sortableInstance) {
     sortableInstance.destroy()
   }
+  // 重置 tooltip 状态，避免多卡片状态串扰
+  hoveredItemId.value = null
+  suppressTooltip.value = false
+  isDragging.value = false
 })
 </script>
 
