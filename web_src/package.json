@@ -30,8 +30,8 @@
     "@types/sortablejs": "^1.15.9",
     "@vitejs/plugin-vue": "^4.0.0",
     "sass": "^1.59.3",
-    "typescript": "^4.9.5",
+    "typescript": "^5.9.3",
     "vite": "^4.1.4",
-    "vue-tsc": "^1.2.0"
+    "vue-tsc": "^2.2.12"
   }
 }
