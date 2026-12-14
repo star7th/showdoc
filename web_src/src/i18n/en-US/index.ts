@@ -143,7 +143,6 @@ export default {
   resources: 'Resources',
   help_docs: 'Help Docs',
   about_us: 'About Us',
-  contact: 'Contact',
 
   // Legacy fields (for backward compatibility)
   section_title2: 'API Document',

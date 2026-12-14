@@ -26,7 +26,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Message from '@/components/message'
+import '@/components/message'
 import AlertModal from '@/components/AlertModal'
 import CommonModal from '@/components/CommonModal.vue'
 import CommonButton from '@/components/CommonButton.vue'

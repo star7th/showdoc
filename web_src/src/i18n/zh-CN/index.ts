@@ -4,7 +4,7 @@
 export default {
   home: '首页',
   clients: '客户端',
-  contact: '联系我们',
+  contact: '联系方式',
   about: '关于我们',
   help: '帮助',
   demo: '示例',
@@ -142,7 +142,6 @@ export default {
   resources: '资源',
   help_docs: '帮助文档',
   about_us: '关于我们',
-  contact: '联系方式',
 
   // 原有字段（兼容旧版）
   section_title2: 'API文档',

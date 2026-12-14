@@ -92,7 +92,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import Message from '@/components/message'
+import '@/components/message'
 import CommonDropdownMenu from '@/components/CommonDropdownMenu.vue'
 import { useAppStore, useUserStore } from '@/store'
 import ShareModal from '@/views/modals/item/ShareModal/index'
