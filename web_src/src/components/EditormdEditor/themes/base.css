@@ -568,6 +568,17 @@
   color: var(--editormd-hljs-punctuation) !important;
 }
 
+/* 注释提高可读性，且不使用斜体 */
+.editormd-preview-container pre .hljs-comment,
+.editormd-preview pre .hljs-comment,
+.markdown-body pre .hljs-comment,
+.editormd-preview-container pre .hljs-quote,
+.editormd-preview pre .hljs-quote,
+.markdown-body pre .hljs-quote {
+  color: var(--editormd-hljs-comment, #b3bcc3) !important;
+  font-style: normal;
+}
+
 /* 删除标记使用红色但更亮 */
 .editormd-preview-container pre .hljs-deletion,
 .editormd-preview pre .hljs-deletion,
@@ -1382,7 +1393,7 @@
 }
 
 [data-theme="dark"] .editormd .CodeMirror .cm-comment {
-  color: var(--editormd-hljs-comment, #aaa) !important;
+  color: var(--editormd-hljs-comment, #9098a0) !important;
 }
 
 [data-theme="dark"] .editormd .CodeMirror .cm-def {
@@ -1595,7 +1606,7 @@
 }
 
 .editormd-theme-dark .CodeMirror .cm-comment {
-  color: var(--editormd-hljs-comment, #aaa) !important;
+  color: var(--editormd-hljs-comment, #9098a0) !important;
 }
 
 .editormd-theme-dark .CodeMirror .cm-def {

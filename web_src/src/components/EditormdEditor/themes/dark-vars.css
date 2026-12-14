@@ -35,7 +35,7 @@
   --editormd-inline-code-border: rgba(74, 158, 255, 0.3);
 
   /* ========== 语法高亮配色 ========== */
-  --editormd-hljs-comment: #aaa;
+  --editormd-hljs-comment: #9098a0;
   --editormd-hljs-keyword: #c678dd;
   --editormd-hljs-section: #98c379;
   --editormd-hljs-literal: #56b6c2;
