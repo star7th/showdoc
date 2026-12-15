@@ -551,6 +551,50 @@ abstract class BaseController
     }
 
     /**
+     * 检查用户是否有权访问指定目录下的页面（成员目录级权限）。
+     *
+     * 语义与 Page::search / Export 保持一致：
+     * - 用户在此项目下未做目录限制（getCatIds 为空）时放行；
+     * - 有目录限制时，允许的目录集合包含其所有子目录（expandCatIdsWithChildren）；
+     * - 根级页面（cat_id 为 0）对受限成员不可见，与 Export 的过滤口径一致；
+     * - 项目管理权限（创建者/管理员）不受目录限制。
+     *
+     * @param int $uid    用户 ID（0 表示游客，游客不涉及目录限制）
+     * @param int $itemId 项目 ID
+     * @param int $catId  页面所属目录 ID
+     *
+     * @return bool
+     */
+    protected function checkPageCatPermission(int $uid, int $itemId, int $catId): bool
+    {
+        if ($itemId <= 0 || $uid <= 0) {
+            return true;
+        }
+
+        $catIds = \App\Model\Member::getCatIds($itemId, $uid);
+        if (empty($catIds)) {
+            // 未做目录限制
+            return true;
+        }
+
+        // 有管理权限的成员不受目录限制
+        if ($this->checkItemManage($uid, $itemId)) {
+            return true;
+        }
+
+        // 看板项目豁免：看板页面/卡片固定挂在项目根级（cat_id=0），
+        // 目录限制对看板协作无意义，豁免以免受限成员打开看板被拒
+        $item = \App\Model\Item::findById($itemId);
+        if ($item && (int) ($item->item_type ?? 0) === 6) {
+            return true;
+        }
+
+        $expandedCatIds = \App\Model\Catalog::expandCatIdsWithChildren($itemId, $catIds);
+
+        return in_array($catId, $expandedCatIds, true);
+    }
+
+    /**
      * 检查用户是否有项目访问权限（包括公开项目、白名单、成员等）。
      *
      * @param int    $uid      用户 ID（0 表示游客）

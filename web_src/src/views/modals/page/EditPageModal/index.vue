@@ -425,6 +425,11 @@ const loadPageContent = async (loadPageId: string | number) => {
         content: form.value.content,
         catId: form.value.catId,
       }
+    } else if (data && data.error_code) {
+      // 加载失败（如无目录权限 10302）：提示并关闭弹窗，避免表单空白被误认为内容丢失
+      console.error('[EditPageModal] 获取页面内容失败:', data.error_message)
+      await AlertModal(data.error_message || t('page.fetch_content_failed'))
+      handleClose()
     }
   } catch (error) {
     console.error('获取页面内容失败:', error)

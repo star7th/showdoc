@@ -82,6 +82,11 @@ class PageController extends BaseController
             return $this->error($response, 10101, '您没有访问权限');
         }
 
+        // 成员目录级权限：受限成员只能访问被授权目录（含子目录）下的页面
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page->cat_id ?? 0))) {
+            return $this->error($response, 10302, '您没有权限访问该目录下的页面');
+        }
+
         // 转换为数组格式
         $page = (array) $page;
 
@@ -246,6 +251,11 @@ class PageController extends BaseController
             return $this->error($response, 10101, '没有编辑权限');
         }
 
+        // 成员目录级权限：新建/移动的目标目录必须在授权范围内
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) $catId)) {
+            return $this->error($response, 10302, '您没有权限操作该目录下的页面');
+        }
+
         $item = \App\Model\Item::findById($itemId);
 
 
@@ -312,6 +322,11 @@ class PageController extends BaseController
 
             if (!$this->checkItemEdit($uid, (int) $page['item_id'])) {
                 return $this->error($response, 10101, '您没有编辑权限');
+            }
+
+            // 成员目录级权限：原页面所在目录必须在授权范围内
+            if (!$this->checkPageCatPermission($uid, (int) $page['item_id'], (int) ($page['cat_id'] ?? 0))) {
+                return $this->error($response, 10302, '您没有权限操作该目录下的页面');
             }
 
             // 保存历史版本
@@ -532,6 +547,11 @@ class PageController extends BaseController
             return $this->error($response, 10101, '您没有访问权限');
         }
 
+        // 成员目录级权限：受限成员只能访问被授权目录（含子目录）下的页面
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page['cat_id'] ?? 0))) {
+            return $this->error($response, 10302, '您没有权限访问该目录下的页面');
+        }
+
         // 获取历史版本列表
         $pageHistory = \App\Model\PageHistory::getList($pageId, 100);
 
@@ -575,6 +595,11 @@ class PageController extends BaseController
         // 检查访问权限
         if (!$this->checkItemVisit($uid, $itemId)) {
             return $this->error($response, 10101, '您没有访问权限');
+        }
+
+        // 成员目录级权限：受限成员只能访问被授权目录（含子目录）下的页面
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page['cat_id'] ?? 0))) {
+            return $this->error($response, 10302, '您没有权限访问该目录下的页面');
         }
 
         // 获取历史版本
@@ -622,6 +647,11 @@ class PageController extends BaseController
         // 检查编辑权限
         if (!$this->checkItemEdit($uid, $itemId)) {
             return $this->error($response, 10101, '您没有编辑权限');
+        }
+
+        // 成员目录级权限：受限成员只能操作被授权目录（含子目录）下的页面
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page['cat_id'] ?? 0))) {
+            return $this->error($response, 10302, '您没有权限操作该目录下的页面');
         }
 
         // 更新历史版本备注
@@ -718,6 +748,11 @@ class PageController extends BaseController
             $uid !== (int) ($page['author_uid'] ?? 0)
         ) {
             return $this->error($response, 10303, '您没有管理权限');
+        }
+
+        // 成员目录级权限：受限成员只能删除被授权目录（含子目录）下的页面
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page['cat_id'] ?? 0))) {
+            return $this->error($response, 10302, '您没有权限操作该目录下的页面');
         }
 
         $ret = \App\Model\Page::softDeletePage($pageId, $itemId, $uid, (string) ($loginUser['username'] ?? ''));
