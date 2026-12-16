@@ -103,7 +103,8 @@ class ExportController extends BaseController
         if ($pageId > 0) {
             // 导出单个页面
             $page = Page::findPageByCache($pageId, $itemId);
-            if (!$page) {
+            // 校验页面属于当前项目
+            if (!$page || (int) ($page['item_id'] ?? 0) !== (int) $itemId) {
                 return $this->error($response, 10101, '页面不存在');
             }
             // 如果有限定目录，则校验页面所属目录是否在允许集合内
