@@ -764,6 +764,11 @@ class ParamDescLibController extends BaseController
 
         $updated = 0;
         foreach ($ids as $entryId) {
+            // 逐条校验归属，只处理与首个条目同一项目的条目
+            $entry = ParameterDescriptionEntry::findById($entryId);
+            if (!$entry || (int) $entry->item_id !== (int) $firstEntry->item_id) {
+                continue;
+            }
             $result = ParameterDescriptionEntry::update($entryId, [
                 'status' => 'permanent',
                 'updated_at' => date('Y-m-d H:i:s')
