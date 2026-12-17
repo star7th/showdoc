@@ -278,6 +278,14 @@ class CatalogController extends BaseController
                 return $this->error($response, 10100, '你创建太多目录啦！如有需求请联系网站管理员');
             }
 
+            // 成员目录级权限：受限成员只能在被授权目录（含子目录）下新建目录，根级不可用
+            if ($this->isCatRestricted($uid, $itemId)
+                && ($parentCatId > 0
+                    ? !$this->checkPageCatPermission($uid, $itemId, $parentCatId)
+                    : true)) {
+                return $this->error($response, 10103, '您没有权限操作该目录');
+            }
+
             $return = \App\Model\Catalog::save(0, $itemId, $catName, $parentCatId, $sNumber);
             if (!$return) {
                 return $this->error($response, 10103, '创建失败');
@@ -643,6 +651,14 @@ class CatalogController extends BaseController
         // 成员目录级权限：受限成员只能复制被授权目录（含子目录）的内容
         if (!$this->checkPageCatPermission($uid, $fromItemId, $catId)) {
             return $this->error($response, 10103, '您没有权限操作该目录下的页面');
+        }
+
+        // 目标父目录须属于目标项目
+        if ($newPcatId > 0) {
+            $destParentCat = \App\Model\Catalog::findById($newPcatId);
+            if (!$destParentCat || (int) ($destParentCat->item_id ?? 0) !== $destItemId) {
+                return $this->error($response, 10101, '目标目录不存在');
+            }
         }
 
         // 复制目标位置同样须在授权范围内（根级对受限成员不可用）；受限成员复制到自己看不到的目录下会失去访问
