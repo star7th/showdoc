@@ -188,7 +188,7 @@ class MockController extends BaseController
         }
 
         // 与 infoByPageId 保持一致的可见性校验：非严格模式取当前用户（游客 uid=0），
-        // 公开项目照常放行；私有/密码项目游客不可读（密码项目可带 _item_pwd 参数）。
+        // 公开项目照常放行；私有/密码项目游客不可读（密码项目需带有效的 _item_access_token 参数）。
         $user = [];
         $this->requireLoginUser($request, $response, $user, false); // 非严格模式，允许未登录
         $uid = (int) ($user['uid'] ?? 0);

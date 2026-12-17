@@ -48,11 +48,22 @@ const request = (
     }
   }
 
-  // _item_pwd 参数的作用：跨域请求的时候无法携带 cookies，自然无法记住 session
-  // 用这个参数使记住用户输入过的项目密码
-  if (data.item_id > 0 || data.item_id != '' || data.page_id > 0) {
-    let _item_pwd = sessionStorage.getItem('_item_pwd')
-    data._item_pwd = _item_pwd
+  // _item_access_token：后端在项目密码输对后签发的随机令牌，项目密码校验只认令牌。
+  // sessionStorage 按项目（item_id）分键：_item_access_token_<item_id>；
+  // 仅有 page_id 的请求前端无法反查项目，退用最近一次签发的令牌（_item_access_token_last）。
+  // 注意：下方 item_id 分支必须命中才按项目取；仅有 page_id 时用最近令牌
+  const hasItemId = data.item_id != null && data.item_id !== '' && Number(data.item_id) > 0
+  const hasPageId = data.page_id != null && data.page_id !== '' && Number(data.page_id) > 0
+  if (hasItemId || hasPageId) {
+    let _item_access_token = ''
+    if (hasItemId) {
+      _item_access_token = sessionStorage.getItem(`_item_access_token_${data.item_id}`) || ''
+    } else {
+      _item_access_token = sessionStorage.getItem('_item_access_token_last') || ''
+    }
+    if (_item_access_token) {
+      data._item_access_token = _item_access_token
+    }
   }
 
   // 构建请求配置

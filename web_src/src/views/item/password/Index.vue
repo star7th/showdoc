@@ -119,11 +119,19 @@ const handleSubmit = async () => {
     const response = await request('/api/item/pwd', params, 'post', false)
 
     if (response.error_code === 0) {
-      // 保存密码到 sessionStorage
-      sessionStorage.setItem('_item_pwd', password.value)
+      // 保存后端签发的访问令牌（按项目分键；另存一份 _item_access_token_last 供仅有 page_id 的请求使用）
+      const newToken = response.data?.item_access_token || ''
+      const realItemId = response.data?.item_id || itemId
+      if (newToken) {
+        sessionStorage.setItem(`_item_access_token_${realItemId}`, newToken)
+        sessionStorage.setItem('_item_access_token_last', newToken)
+      }
 
-      // 跳转到原页面
-      const redirectUrl = decodeURIComponent(redirect.value || `/${itemId}`)
+      // 跳转到原页面。从单页链接进入且未带 redirect 时 itemId 为 0，
+      // 用后端返回的项目 ID 与页面 ID 拼出原页面地址
+      const fallbackUrl = pageId ? `/${realItemId}/${pageId}` : `/${realItemId}`
+      const wanted = redirect.value || ''
+      const redirectUrl = decodeURIComponent(wanted === '' || wanted === '/0' || wanted === '/0/0' ? fallbackUrl : wanted)
       router.replace(redirectUrl)
     } else {
       // 验证失败，刷新验证码

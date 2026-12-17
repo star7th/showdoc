@@ -113,13 +113,17 @@ function genUuid(): string {
   })
 }
 
-/** 从 sessionStorage 获取 _item_pwd */
-function getItemPwd(): string {
-  return sessionStorage.getItem('_item_pwd') || ''
+/** 从 sessionStorage 获取项目访问令牌；有 item_id 按项目取，仅有 page_id 时退用最近令牌 */
+function getItemToken(itemId?: number | string | null): string {
+  const idStr = itemId == null ? '' : String(itemId)
+  if (idStr !== '' && idStr !== '0') {
+    return sessionStorage.getItem(`_item_access_token_${idStr}`) || ''
+  }
+  return sessionStorage.getItem('_item_access_token_last') || ''
 }
 
-/** 向 params 注入公共字段（user_token / _item_pwd / guest_token） */
-function withCommon<T extends Record<string, any>>(params: T): T & { user_token: string; _item_pwd?: string; guest_token?: string } {
+/** 向 params 注入公共字段（user_token / _item_access_token / guest_token） */
+function withCommon<T extends Record<string, any>>(params: T): T & { user_token: string; _item_access_token?: string; guest_token?: string } {
   const userToken = getUserToken()
   const result: any = { ...params }
 
@@ -130,9 +134,9 @@ function withCommon<T extends Record<string, any>>(params: T): T & { user_token:
     result.guest_token = getGuestToken()
   }
 
-  const pwd = getItemPwd()
-  if (pwd) {
-    result._item_pwd = pwd
+  const token = getItemToken((params as any).item_id ?? (params as any).itemId)
+  if (token) {
+    result._item_access_token = token
   }
   return result
 }
@@ -246,8 +250,8 @@ export function sendAgentMessage(params: SendAgentMessageParams): { abort: () =>
   if (params.regenerateFromMsgId != null) body.regenerate_from_msg_id = params.regenerateFromMsgId
   if (params.turnToken) body.turn_token = params.turnToken
 
-  const pwd = getItemPwd()
-  if (pwd) body._item_pwd = pwd
+  const token = getItemToken(params.itemId ?? body.item_id)
+  if (token) body._item_access_token = token
 
   const serverHost = getServerHost()
   const url = serverHost + '/api/agent/agent'

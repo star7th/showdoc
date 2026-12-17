@@ -1563,7 +1563,22 @@ class ItemController extends BaseController
         if ($password !== '' && (string) ($item->password ?? '') === $password) {
             // 旧版会在 session 中设置 visit_item_xx 标记；新版本交由前端自行持久化。
             $decodedRefer = base64_decode((string) $referUrl, true) ?: '';
-            return $this->success($response, ['refer_url' => $decodedRefer]);
+
+            // 签发访问令牌：高熵随机值，服务端按 item_id + 当前密码哈希存入 CacheManager
+            // （Redis 不可用自动落文件缓存），TTL 86400 秒。key 不含 item_id，按 token 反查。
+            // 项目密码修改后哈希不再匹配，旧令牌自动失效。
+            $token = bin2hex(random_bytes(32));
+            \App\Common\Cache\CacheManager::getInstance()->set('item_access_token_' . $token, [
+                'item_id'  => (int) $item->item_id,
+                'pwd_hash' => hash('sha256', (string) $item->password),
+            ], 86400);
+
+            // item_id 一并返回：前端按项目分键存令牌（page_id 反查进来的场景前端拿不到 item_id）
+            return $this->success($response, [
+                'refer_url'  => $decodedRefer,
+                'item_access_token' => $token,
+                'item_id'    => (int) $item->item_id,
+            ]);
         }
 
         return $this->error($response, 10010);

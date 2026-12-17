@@ -5,7 +5,6 @@ namespace App\Common;
 use App\Model\User;
 use App\Model\UserToken;
 use App\Common\Helper\IpHelper;
-use App\Common\Helper\Limiter;
 use App\Common\Helper\Security;
 use Illuminate\Database\Capsule\Manager as DB;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -630,33 +629,29 @@ abstract class BaseController
             }
         }
 
-        // 检查项目密码（与旧代码逻辑一致：如果有密码且密码不匹配，返回 false；否则返回 true）
+        // 检查项目密码：开源版只认访问令牌，不再接受明文密码参数
         $item = \App\Model\Item::findById($itemId);
         if (!$item) {
             return false;
         }
 
-        // 与旧代码逻辑一致：如果有密码，需要验证密码
-        // 旧代码：if ($item['password'] && $item['password'] != I('_item_pwd')) { return false; } else { return true; }
-        // _item_pwd 参数的作用：跨域请求时无法带 cookies，自然无法记住 session。用这个参数使记住用户输入过项目密码。
         if ($item->password) {
-            // 频控：同一 IP 对同一项目的密码错误尝试，10 分钟内最多 50 次，
-            // 密码正确时计数清零（Redis 不可用/计数文件不可写时降级放行，与全站口径一致）
-            $limiter = new Limiter();
-            $limitKey = 'item_pwd_' . $itemId . '_' . IpHelper::getClientIp();
-            if ($limiter->windowCount($limitKey) >= 50) {
-                // 超限：不再验证密码，直接拒绝（等同密码错误，由调用方返回无权限/失败响应）
-                return false;
+            // 访问令牌分支：客户端必须带 _item_access_token（由 item/pwd 密码正确后签发，随机高熵值，
+            // 服务端存 item_id + 密码哈希）。仅当项目当前有密码时参与判定；令牌存在、
+            // item_id 匹配且密码哈希与当前密码一致才放行；任一不符返回 false，由调用方返回 10303，
+            // 前端据此跳转密码页换取新令牌。令牌校验无失败计数来源，不设频控。
+            $itemToken = trim((string) ($_REQUEST['_item_access_token'] ?? ''));
+            if ($itemToken !== '') {
+                $cachedToken = \App\Common\Cache\CacheManager::getInstance()->get('item_access_token_' . $itemToken);
+                if (is_array($cachedToken)
+                    && (int) ($cachedToken['item_id'] ?? 0) === $itemId
+                    && hash_equals((string) ($cachedToken['pwd_hash'] ?? ''), hash('sha256', (string) $item->password))) {
+                    return true;
+                }
             }
-            if ($item->password != ($_REQUEST['_item_pwd'] ?? '')) {
-                // 有密码且密码不匹配，计入失败次数后返回 false
-                $limiter->windowIncr($limitKey, 600);
-                return false;
-            }
-            // 密码正确，清零计数
-            $limiter->windowReset($limitKey);
+            return false;
         }
-        // 无密码，或者有密码且密码匹配，返回 true
+        // 无密码，或者有密码且令牌有效，返回 true
         return true;
     }
 
