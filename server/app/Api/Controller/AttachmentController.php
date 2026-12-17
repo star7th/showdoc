@@ -155,6 +155,11 @@ class AttachmentController extends BaseController
             return $this->error($response, 10103, '您没有编辑权限');
         }
 
+        // 成员目录级权限：受限成员只能向被授权目录（含子目录）下的页面上传图片
+        if ($pageId > 0 && !$this->checkPageCatPermission($uid, (int) $itemId, (int) ($page->cat_id ?? 0))) {
+            return $this->error($response, 10103, '您没有编辑权限');
+        }
+
         // 检查文件是否存在
         $uploadedFiles = $request->getUploadedFiles();
         if (empty($uploadedFiles['editormd-image-file'])) {
@@ -251,6 +256,11 @@ class AttachmentController extends BaseController
             }
         }
 
+        // 成员目录级权限：受限成员只能向被授权目录（含子目录）下的页面上传附件
+        if ($pageId > 0 && !$this->checkPageCatPermission($uid, (int) $itemId, (int) ($page->cat_id ?? 0))) {
+            return $this->error($response, 10103, '您没有编辑权限');
+        }
+
         // 检查文件是否存在
         $uploadedFiles = $request->getUploadedFiles();
         if (empty($uploadedFiles['file'])) {
@@ -339,6 +349,12 @@ class AttachmentController extends BaseController
             return $this->error($response, 10103, '您没有访问权限');
         }
 
+        // 成员目录级权限：受限成员只能查看被授权目录（含子目录）下页面的附件列表
+        $pageCatId = (int) (DB::table('page')->where('page_id', $pageId)->value('cat_id') ?? 0);
+        if (!$this->checkPageCatPermission($uid, $itemId, $pageCatId)) {
+            return $this->error($response, 10103, '您没有访问权限');
+        }
+
         // 构建返回数据
         $result = [];
         foreach ($files as $file) {
@@ -396,6 +412,11 @@ class AttachmentController extends BaseController
 
             $itemId = (int) ($page->item_id ?? 0);
             if (!$this->checkItemEdit($uid, $itemId)) {
+                return $this->error($response, 10103, '您没有编辑权限');
+            }
+
+            // 成员目录级权限：受限成员只能操作被授权目录（含子目录）下页面的文件关联
+            if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page->cat_id ?? 0))) {
                 return $this->error($response, 10103, '您没有编辑权限');
             }
 
@@ -636,6 +657,11 @@ class AttachmentController extends BaseController
 
         $itemId = (int) ($page->item_id ?? 0);
         if (!$this->checkItemEdit($uid, $itemId)) {
+            return $this->error($response, 10103, '您没有编辑权限');
+        }
+
+        // 成员目录级权限：受限成员只能向被授权目录（含子目录）下的页面绑定文件
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page->cat_id ?? 0))) {
             return $this->error($response, 10103, '您没有编辑权限');
         }
 

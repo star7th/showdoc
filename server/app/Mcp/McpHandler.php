@@ -391,6 +391,82 @@ abstract class McpHandler
   }
 
   /**
+   * 成员目录级权限：受限成员只能访问被授权目录（含其子目录）下的页面。
+   *
+   * 与 Common\BaseController::checkPageCatPermission 同一口径：
+   * - 用户在该项目下未设目录限制（Member::getCatIds 为空）时放行；
+   * - 项目创建者/管理员（含系统管理员）不受目录限制；
+   * - 看板项目（item_type=6）豁免；
+   * - 登录成员（user_token / ai_token 均绑定真实 uid）按成员目录限制校验；
+   *   游客为访客身份，不适用目录限制。
+   *
+   * @param int $itemId 项目 ID
+   * @param int $catId  页面所属目录 ID
+   * @return bool
+   */
+  protected function canAccessPageCat(int $itemId, int $catId): bool
+  {
+    $ctx = $this->getMemberCatContext($itemId);
+    if (!$ctx['restricted']) {
+      return true;
+    }
+    return in_array((int) $catId, $ctx['cat_ids'], true);
+  }
+
+  /**
+   * 单次请求内的成员目录级权限上下文缓存（实例属性，不做跨请求持久化），
+   * 供列表类工具批量过滤时复用，避免逐行重复查询。
+   *
+   * @return array{restricted: bool, cat_ids: array<int, int>}
+   *         restricted=true 时 cat_ids 为授权目录（含子目录）的展开集合
+   */
+  protected function getMemberCatContext(int $itemId): array
+  {
+    $itemId = (int) $itemId;
+    if (isset($this->memberCatContexts[$itemId])) {
+      return $this->memberCatContexts[$itemId];
+    }
+
+    $ctx = ['restricted' => false, 'cat_ids' => []];
+    $uid = $this->getUid();
+    if ($itemId > 0 && $uid > 0 && !$this->canManageItem($itemId)) {
+      $catIds = \App\Model\Member::getCatIds($itemId, $uid);
+      if (!empty($catIds)) {
+        $item = $this->getItemCached($itemId);
+        if (!$item || (int) ($item->item_type ?? 0) !== 6) {
+          $ctx['restricted'] = true;
+          $ctx['cat_ids'] = \App\Model\Catalog::expandCatIdsWithChildren($itemId, $catIds);
+        }
+      }
+    }
+
+    $this->memberCatContexts[$itemId] = $ctx;
+    return $ctx;
+  }
+
+  /**
+   * 成员目录级权限上下文缓存（按项目 ID，单次请求内有效）
+   *
+   * @var array<int, array{restricted: bool, cat_ids: array<int, int>}>
+   */
+  private $memberCatContexts = [];
+
+  /**
+   * 成员目录级权限校验（不通过时抛出与「页面不存在」一致的错误，
+   * 避免差异化报错）。
+   *
+   * @param int $itemId 项目 ID
+   * @param int $catId  页面所属目录 ID
+   * @throws McpException
+   */
+  protected function requirePageCatPermission(int $itemId, int $catId): void
+  {
+    if (!$this->canAccessPageCat($itemId, $catId)) {
+      McpError::throw(McpError::RESOURCE_NOT_FOUND, '页面不存在或无权访问');
+    }
+  }
+
+  /**
    * 简单每分钟限流（开源版无 Limiter/Redis，用 Runtime 文件计数器）
    *
    * 文件名含分钟数，跨分钟自动失效；文件不可写时不拦截（与全站口径一致）。
@@ -581,6 +657,8 @@ abstract class McpHandler
       if (!$catalog) {
         McpError::throw(McpError::INVALID_PARAMS, "目录ID {$catId} 不属于该项目或不存在");
       }
+      // 成员目录级权限：受限成员只能把页面放到被授权目录（含子目录）下，校验先于后续写入
+      $this->requirePageCatPermission($itemId, $catId);
       return $catId;
     }
 
@@ -623,9 +701,13 @@ abstract class McpHandler
 
       if ($catalog) {
         $catId = (int) $catalog->cat_id;
+        // 成员目录级权限：受限成员只能使用被授权目录（含子目录）
+        $this->requirePageCatPermission($itemId, $catId);
       } else {
+        // 成员目录级权限：受限成员不能在未授权的父目录下新建目录，校验先于写入
+        $this->requirePageCatPermission($itemId, $parentCatId);
         // 创建目录
-        $catId = DB::table('catalog')->insertGetId([
+        $catId = (int) DB::table('catalog')->insertGetId([
           'item_id' => $itemId,
           'cat_name' => $name,
           'parent_cat_id' => $parentCatId,
@@ -633,6 +715,10 @@ abstract class McpHandler
           'addtime' => time(),
           'level' => $level,
         ]);
+        // 刚建出的目录属于已校验通过的父目录之下，记入本次请求的授权集合，供后续层级与调用方校验
+        if (isset($this->memberCatContexts[$itemId])) {
+          $this->memberCatContexts[$itemId]['cat_ids'][] = $catId;
+        }
       }
 
       $parentCatId = $catId;

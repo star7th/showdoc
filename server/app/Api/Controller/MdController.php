@@ -72,6 +72,11 @@ class MdController extends BaseController
             return $this->textResponse($response, '您没有访问权限', 403, 'text/plain');
         }
 
+        // 成员目录级权限：受限成员只能读取被授权目录（含子目录）下的页面
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page->cat_id ?? 0))) {
+            return $this->textResponse($response, '您没有访问权限', 403, 'text/plain');
+        }
+
         // 草稿页仅作者可见
         if ((int) ($page->is_draft ?? 0) === 1) {
             $authorUid = (int) ($page->author_uid ?? 0);

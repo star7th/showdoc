@@ -91,8 +91,11 @@ class ExportController extends BaseController
             }
         }
 
-        // 成员目录权限：获取该用户在此项目下允许的目录集合
+        // 成员目录权限：获取该用户在此项目下允许的目录集合（含子目录，与统一口径一致）
         $allowedCatIds = Member::getCatIds($itemId, $uid);
+        if (!empty($allowedCatIds)) {
+            $allowedCatIds = \App\Model\Catalog::expandCatIdsWithChildren($itemId, $allowedCatIds);
+        }
 
         // 获取菜单结构
         $menu = Item::getContent($itemId, true); // 解压内容
@@ -341,8 +344,11 @@ class ExportController extends BaseController
             return $this->error($response, 10101, '项目不存在');
         }
 
-        // 成员目录权限：获取该用户在此项目下允许的目录集合
+        // 成员目录权限：获取该用户在此项目下允许的目录集合（含子目录，与统一口径一致）
         $allowedCatIds = Member::getCatIds($itemId, $uid);
+        if (!empty($allowedCatIds)) {
+            $allowedCatIds = \App\Model\Catalog::expandCatIdsWithChildren($itemId, $allowedCatIds);
+        }
 
         // 导出项目数据
         $exportJson = Item::export($itemId, true);

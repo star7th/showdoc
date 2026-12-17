@@ -235,12 +235,42 @@ class ItemHandler extends McpHandler
       'catalog_id' => $catalogId,
     ]);
 
+    // 成员目录级权限：受限成员看到的变更日志不展示无权限页面的标题（与 Web 端 getChangeLog 一致）
+    $list = $ret['list'];
+    $catCtx = $this->getMemberCatContext($itemId);
+    if ($catCtx['restricted'] && !empty($list)) {
+      $pageIds = [];
+      foreach ($list as $row) {
+        if (($row['op_object_type'] ?? '') === 'page' && (int) ($row['op_object_id'] ?? 0) > 0) {
+          $pageIds[] = (int) $row['op_object_id'];
+        }
+      }
+      if ($pageIds) {
+        $pageCatMap = [];
+        $rows = DB::table('page')->whereIn('page_id', array_unique($pageIds))->get(['page_id', 'cat_id'])->all();
+        foreach ($rows as $row) {
+          $pageCatMap[(int) $row->page_id] = (int) ($row->cat_id ?? 0);
+        }
+        foreach ($list as &$row) {
+          if (($row['op_object_type'] ?? '') !== 'page') {
+            continue;
+          }
+          $rowPageId = (int) ($row['op_object_id'] ?? 0);
+          $rowCatId = $pageCatMap[$rowPageId] ?? -1;
+          if (!in_array($rowCatId, $catCtx['cat_ids'], true)) {
+            $row['op_object_name'] = '';
+          }
+        }
+        unset($row);
+      }
+    }
+
     return [
       'item_id' => $itemId,
       'item_name' => (string) ($item->item_name ?? ''),
       'total' => (int) $ret['total'],
-      'count' => count($ret['list']),
-      'list' => $ret['list'],
+      'count' => count($list),
+      'list' => $list,
     ];
   }
 

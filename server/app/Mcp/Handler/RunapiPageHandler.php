@@ -84,6 +84,9 @@ class RunapiPageHandler extends McpHandler
       McpError::throw(McpError::RESOURCE_NOT_FOUND, '页面不存在或无权访问');
     }
 
+    // 成员目录级权限：受限成员只能读取被授权目录下的页面
+    $this->requirePageCatPermission($itemId, (int) ($page['cat_id'] ?? 0));
+
     if (($page['is_draft'] ?? 0) == 1) {
       $authorUid = (int) ($page['author_uid'] ?? 0);
       $currentUid = $this->getUid();
@@ -193,6 +196,9 @@ class RunapiPageHandler extends McpHandler
 
     $catId = $this->resolveCatId($itemId, $catIdParam, $catName);
 
+    // 成员目录级权限：受限成员只能在被授权目录下创建页面
+    $this->requirePageCatPermission($itemId, $catId);
+
     $existingPage = DB::table($tableName)
       ->where('item_id', $itemId)
       ->where('cat_id', $catId)
@@ -263,6 +269,9 @@ class RunapiPageHandler extends McpHandler
       $this->requireWritePermission($itemId);
     }
 
+    // 成员目录级权限：受限成员只能更新被授权目录下的页面
+    $this->requirePageCatPermission($itemId, (int) ($page->cat_id ?? 0));
+
     try {
     $updateData = [];
     $pageTitle = trim($params['page_title'] ?? '');
@@ -292,6 +301,8 @@ class RunapiPageHandler extends McpHandler
     if ($catName !== '' || $catIdParam > 0) {
       $targetCatId = $this->resolveCatId($itemId, $catIdParam, $catName);
       $updateData['cat_id'] = $targetCatId;
+      // 成员目录级权限：目标目录同样需在授权范围内
+      $this->requirePageCatPermission($itemId, $targetCatId);
     }
 
     if ($pageTitle !== '') {

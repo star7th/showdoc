@@ -48,6 +48,11 @@ class MockController extends BaseController
             return $this->error($response, 10303, '没有权限');
         }
 
+        // 成员目录级权限：受限成员只能操作被授权目录（含子目录）下的页面
+        if (!$this->checkPageCatPermission($uid, (int) ($page['item_id'] ?? 0), (int) ($page['cat_id'] ?? 0))) {
+            return $this->error($response, 10302, '没有权限');
+        }
+
         // 路径处理
         if (strpos($path, "~") === 0) {
             // 正则路径：以 ~ 开头
@@ -143,6 +148,13 @@ class MockController extends BaseController
 
         // 权限检查
         if (!$this->checkItemVisit($uid, $mock['item_id'], '')) {
+            return $this->error($response, 10103, '没有权限');
+        }
+
+        // 成员目录级权限：受限成员只能查看被授权目录（含子目录）下页面的 Mock
+        // item_id 与 cat_id 统一取页面真实归属，避免 mock 记录陈旧时项目与目录不一致
+        $pageRow = \App\Model\Page::findById((int) ($mock['page_id'] ?? 0));
+        if (!$this->checkPageCatPermission($uid, (int) ($pageRow['item_id'] ?? 0), (int) ($pageRow['cat_id'] ?? 0))) {
             return $this->error($response, 10103, '没有权限');
         }
 

@@ -144,6 +144,10 @@ class CatalogHandler extends McpHandler
 
     $pagesByCat = [];
     foreach ($allPages as $p) {
+      // 成员目录级权限：受限成员仅能看到被授权目录下的页面
+      if (!$this->canAccessPageCat($itemId, (int) ($p->cat_id ?? 0))) {
+        continue;
+      }
       $catId = (int) $p->cat_id;
       if (!isset($pagesByCat[$catId])) {
         $pagesByCat[$catId] = [];
@@ -271,6 +275,9 @@ class CatalogHandler extends McpHandler
     // 检查读取权限
     $this->requireReadPermission($itemId);
 
+    // 成员目录级权限：受限成员只能查看被授权目录的信息
+    $this->requirePageCatPermission($itemId, $catId);
+
     // 获取分表名称
     $tableName = \App\Model\Page::tableForItem($itemId);
 
@@ -335,6 +342,11 @@ class CatalogHandler extends McpHandler
       }
     }
 
+    // 成员目录级权限：受限成员只能在被授权目录（含子目录）范围内新建目录
+    if ($parentCatId > 0) {
+      $this->requirePageCatPermission($itemId, $parentCatId);
+    }
+
     // 复用 Catalog::save 方法，确保与原后端逻辑一致（包括层级计算等）
     $result = Catalog::save(0, $itemId, $catName, $parentCatId, $sNumber);
     if (!$result) {
@@ -397,6 +409,12 @@ class CatalogHandler extends McpHandler
       if (!$parentCatalog || (int) $parentCatalog->item_id !== $itemId) {
         McpError::throw(McpError::RESOURCE_NOT_FOUND, '父目录不存在');
       }
+    }
+
+    // 成员目录级权限：目录结构调整只能发生在被授权目录（含子目录）范围内
+    $this->requirePageCatPermission($itemId, $catId);
+    if ($parentCatId > 0) {
+      $this->requirePageCatPermission($itemId, $parentCatId);
     }
 
     // 复用 Catalog::save 方法，确保与原后端逻辑一致（包括层级计算等）

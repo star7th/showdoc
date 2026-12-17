@@ -49,6 +49,11 @@ class PageFeedbackController extends BaseController
             return $this->error($response, 10303, '没有权限');
         }
 
+        // 成员目录级权限：受限成员只能查看被授权目录（含子目录）下页面的反馈
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page['cat_id'] ?? 0))) {
+            return $this->error($response, 10303, '没有权限');
+        }
+
         // 检查项目是否开启反馈功能
         $item = Item::findById($itemId);
         if (!$item || (int) ($item->item_type ?? 0) !== 1) {
@@ -133,6 +138,11 @@ class PageFeedbackController extends BaseController
 
         // 检查访问权限
         if (!$this->checkItemVisit($uid, $itemId)) {
+            return $this->error($response, 10303, '没有权限');
+        }
+
+        // 成员目录级权限：受限成员只能给被授权目录（含子目录）下的页面提交反馈
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page['cat_id'] ?? 0))) {
             return $this->error($response, 10303, '没有权限');
         }
 

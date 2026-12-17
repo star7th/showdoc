@@ -704,6 +704,13 @@ class PageController extends BaseController
             ]);
         }
 
+        // 成员目录级权限：受限成员对未授权目录下的页面同样只返回锁定布尔值
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page['cat_id'] ?? 0))) {
+            return $this->success($response, [
+                'lock' => $lock,
+            ]);
+        }
+
         $lockUid      = $res->lock_uid ?? '';
         $lockUsername = $res->lock_username ?? '';
         $isCurUser    = ($uid > 0 && $lockUid && $uid === (int) $lockUid) ? 1 : 0;
@@ -952,6 +959,11 @@ class PageController extends BaseController
             return $this->error($response, 10101, '您没有编辑权限');
         }
 
+        // 成员目录级权限：受限成员只能操作被授权目录（含子目录）下的页面
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page['cat_id'] ?? 0))) {
+            return $this->error($response, 10302, '您没有权限操作该目录下的页面');
+        }
+
         // 先删除旧记录
         DB::table('single_page')->where('page_id', $pageId)->delete();
 
@@ -1071,6 +1083,20 @@ class PageController extends BaseController
             return $this->success($response, []);
         }
 
+        // 成员目录级权限：批量排序前整体校验，任一页面不在授权目录范围内则拒绝整批
+        $sortPageIds = array_filter(array_map('intval', array_keys($dataArray)), fn ($v) => $v > 0);
+        if (!empty($sortPageIds)) {
+            $sortPages = DB::table('page')
+                ->whereIn('page_id', $sortPageIds)
+                ->where('item_id', $itemId)
+                ->get(['page_id', 'cat_id']);
+            foreach ($sortPages as $sortPage) {
+                if (!$this->checkPageCatPermission($uid, $itemId, (int) ($sortPage->cat_id ?? 0))) {
+                    return $this->error($response, 10302, '您没有权限操作该目录下的页面');
+                }
+            }
+        }
+
         foreach ($dataArray as $pageId => $sNumber) {
             $pageId  = (int) $pageId;
             $sNumber = (int) $sNumber;
@@ -1124,6 +1150,11 @@ class PageController extends BaseController
 
         if (!$this->checkItemEdit($uid, $itemId)) {
             return $this->error($response, 10101, '您没有编辑权限');
+        }
+
+        // 成员目录级权限：受限成员只能操作被授权目录（含子目录）下的页面
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page['cat_id'] ?? 0))) {
+            return $this->error($response, 10302, '您没有权限操作该目录下的页面');
         }
 
         $now = time();

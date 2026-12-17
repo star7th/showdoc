@@ -49,6 +49,11 @@ class PageCommentController extends BaseController
             return $this->error($response, 10303, '您没有访问权限');
         }
 
+        // 成员目录级权限：受限成员只能查看被授权目录（含子目录）下页面的评论
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($pageInfo['cat_id'] ?? 0))) {
+            return $this->error($response, 10303, '您没有访问权限');
+        }
+
         // 检查项目是否开启评论功能
         $item = \App\Model\Item::findById($itemId);
         if (!$item || !in_array((int) ($item->item_type ?? 0), [1, 6])) {
@@ -142,6 +147,11 @@ class PageCommentController extends BaseController
 
         // 检查访问权限
         if (!$this->checkItemVisit($uid, $itemId)) {
+            return $this->error($response, 10303, '您没有访问权限');
+        }
+
+        // 成员目录级权限：受限成员只能在被授权目录（含子目录）下的页面发表评论
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($pageInfo['cat_id'] ?? 0))) {
             return $this->error($response, 10303, '您没有访问权限');
         }
 

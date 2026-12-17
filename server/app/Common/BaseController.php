@@ -12,6 +12,9 @@ use Psr\Http\Message\ResponseInterface as Response;
 
 abstract class BaseController
 {
+
+    /** @var array<string, array{restricted: bool, expanded: array<int, int>}> 目录级权限上下文的请求内缓存 */
+    private $memberCatPermCache = [];
     /**
      * 获取请求参数（兼容旧版 ThinkPHP I 方法的行为）。
      * 
@@ -570,27 +573,63 @@ abstract class BaseController
             return true;
         }
 
+        $ctx = $this->getMemberCatPermContext($uid, $itemId);
+        if (!$ctx['restricted']) {
+            return true;
+        }
+
+        return in_array($catId, $ctx['expanded'], true);
+    }
+
+    /**
+     * 成员是否受目录级限制（同一次请求内复用结果，供整批接口提前短路）
+     *
+     * @param int $uid    用户 ID
+     * @param int $itemId 项目 ID
+     *
+     * @return bool
+     */
+    protected function isCatRestricted(int $uid, int $itemId): bool
+    {
+        if ($itemId <= 0 || $uid <= 0) {
+            return false;
+        }
+        return $this->getMemberCatPermContext($uid, $itemId)['restricted'];
+    }
+
+    /**
+     * 取成员对项目的目录级权限上下文，并按 用户+项目 在本次请求内缓存。
+     * 缓存只挂在控制器实例上，随请求结束销毁；成员目录权限变更下一次请求即生效。
+     *
+     * @return array{restricted: bool, expanded: array<int, int>}
+     */
+    private function getMemberCatPermContext(int $uid, int $itemId): array
+    {
+        $key = $uid . '|' . $itemId;
+        if (isset($this->memberCatPermCache[$key])) {
+            return $this->memberCatPermCache[$key];
+        }
+
+        $ctx = ['restricted' => false, 'expanded' => []];
+
         $catIds = \App\Model\Member::getCatIds($itemId, $uid);
-        if (empty($catIds)) {
-            // 未做目录限制
-            return true;
+        if (!empty($catIds)) {
+            // 有管理权限的成员不受目录限制
+            if (!$this->checkItemManage($uid, $itemId)) {
+                // 看板项目豁免：看板页面/卡片固定挂在项目根级（cat_id=0），
+                // 目录限制对看板协作无意义，豁免以免受限成员打开看板被拒
+                $item = \App\Model\Item::findById($itemId);
+                if (!($item && (int) ($item->item_type ?? 0) === 6)) {
+                    $ctx = [
+                        'restricted' => true,
+                        'expanded'    => \App\Model\Catalog::expandCatIdsWithChildren($itemId, $catIds),
+                    ];
+                }
+            }
         }
 
-        // 有管理权限的成员不受目录限制
-        if ($this->checkItemManage($uid, $itemId)) {
-            return true;
-        }
-
-        // 看板项目豁免：看板页面/卡片固定挂在项目根级（cat_id=0），
-        // 目录限制对看板协作无意义，豁免以免受限成员打开看板被拒
-        $item = \App\Model\Item::findById($itemId);
-        if ($item && (int) ($item->item_type ?? 0) === 6) {
-            return true;
-        }
-
-        $expandedCatIds = \App\Model\Catalog::expandCatIdsWithChildren($itemId, $catIds);
-
-        return in_array($catId, $expandedCatIds, true);
+        $this->memberCatPermCache[$key] = $ctx;
+        return $ctx;
     }
 
     /**

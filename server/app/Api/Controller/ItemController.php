@@ -896,6 +896,11 @@ class ItemController extends BaseController
                 return $this->error($response, 10101, '没有编辑权限');
             }
 
+            // 成员目录级权限：整项目复制会带出全部页面，受限成员只能操作被授权目录，不支持整项目复制
+            if (!$this->checkItemManage($uid, $copyItemId) && !empty(\App\Model\Member::getCatIds($copyItemId, $uid))) {
+                return $this->error($response, 10101, '没有编辑权限');
+            }
+
             $newItemId = \App\Model\Item::copy($copyItemId, $uid, $itemName, $itemDescription, $password, $itemDomain);
             if ($newItemId) {
                 return $this->success($response, ['item_id' => $newItemId]);
@@ -1794,6 +1799,34 @@ class ItemController extends BaseController
         }
 
         $ret = \App\Model\ItemChangeLog::getLog($itemId, $page, $count);
+
+        // 成员目录级权限：受限成员看到的日志不展示无权限页面的标题；未受限成员与基线一致
+        if (!empty($ret['list']) && $this->isCatRestricted($uid, $itemId)) {
+            $pageIds = [];
+            foreach ($ret['list'] as $row) {
+                if (($row['op_object_type'] ?? '') === 'page' && (int) ($row['op_object_id'] ?? 0) > 0) {
+                    $pageIds[] = (int) $row['op_object_id'];
+                }
+            }
+            if ($pageIds) {
+                $pageCatMap = [];
+                $rows = DB::table('page')->whereIn('page_id', array_unique($pageIds))->get(['page_id', 'item_id', 'cat_id'])->all();
+                foreach ($rows as $row) {
+                    $pageCatMap[(int) $row->page_id] = [(int) $row->item_id, (int) ($row->cat_id ?? 0)];
+                }
+                foreach ($ret['list'] as &$row) {
+                    if (($row['op_object_type'] ?? '') !== 'page') {
+                        continue;
+                    }
+                    $pid = (int) ($row['op_object_id'] ?? 0);
+                    // 页面记录已不存在时保留原标题
+                    if (isset($pageCatMap[$pid]) && !$this->checkPageCatPermission($uid, $pageCatMap[$pid][0], $pageCatMap[$pid][1])) {
+                        $row['op_object_name'] = '';
+                    }
+                }
+                unset($row);
+            }
+        }
 
         return $this->success($response, $ret);
     }

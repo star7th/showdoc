@@ -83,6 +83,8 @@ class AttachmentHandler extends McpHandler
       if (!$pageRow || (int) $pageRow->item_id !== $itemId) {
         McpError::throw(McpError::INVALID_PARAMS, 'page_id 不属于该项目');
       }
+      // 成员目录级权限：受限成员只能向被授权目录下的页面上传附件
+      $this->requirePageCatPermission($itemId, (int) ($pageRow->cat_id ?? 0));
     }
 
     $fileBase64 = trim($params['file_base64'] ?? '');
@@ -285,6 +287,15 @@ class AttachmentHandler extends McpHandler
     // 检查读取权限
     $this->requireReadPermission($itemId);
 
+    // 成员目录级权限：page_id 维度时受限成员只能查看被授权目录页面的附件
+    if ($pageId > 0) {
+      $pageRow = DB::table('page')->where('page_id', $pageId)->first();
+      if (!$pageRow) {
+        McpError::throw(McpError::RESOURCE_NOT_FOUND, '页面不存在');
+      }
+      $this->requirePageCatPermission($itemId, (int) ($pageRow->cat_id ?? 0));
+    }
+
     // 构建查询 - 通过 file_page 表关联
     $query = DB::table('upload_file as uf')
       ->join('file_page as fp', 'uf.file_id', '=', 'fp.file_id')
@@ -294,14 +305,33 @@ class AttachmentHandler extends McpHandler
       $query->where('fp.page_id', $pageId);
     }
 
-    $files = $query->select('uf.*')
+    // 成员目录级权限：item 维度列出时在查询层排除受限成员无权限页面的附件
+    $catCtx = $this->getMemberCatContext($itemId);
+    if ($pageId <= 0 && $catCtx['restricted']) {
+      $query->leftJoin('page as fp_p', 'fp.page_id', '=', 'fp_p.page_id')
+        ->whereIn('fp_p.cat_id', $catCtx['cat_ids']);
+    }
+
+    $files = $query->select('uf.*', 'fp.page_id')
       ->orderBy('uf.addtime', 'desc')
       ->limit(500)
       ->get()
       ->all();
 
     $result = [];
+    // 成员目录级权限：item 维度列出时按页面目录过滤受限成员不可见的页面附件
+    $pageCatCache = [];
     foreach ($files as $row) {
+      $rowPageId = (int) ($row->page_id ?? 0);
+      if ($pageId <= 0 && $rowPageId > 0) {
+        if (!array_key_exists($rowPageId, $pageCatCache)) {
+          $pRow = DB::table('page')->where('page_id', $rowPageId)->first(['cat_id']);
+          $pageCatCache[$rowPageId] = $pRow ? (int) ($pRow->cat_id ?? 0) : -1;
+        }
+        if (!$this->canAccessPageCat($itemId, $pageCatCache[$rowPageId])) {
+          continue;
+        }
+      }
       // 构建访问 URL
       $sign = $row->sign ?? '';
       $url = '';

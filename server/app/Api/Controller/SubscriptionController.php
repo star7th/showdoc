@@ -46,6 +46,11 @@ class SubscriptionController extends BaseController
             return $this->error($response, 10103, '您没有编辑权限');
         }
 
+        // 成员目录级权限：受限成员只能访问被授权目录（含子目录）下的页面
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page['cat_id'] ?? 0))) {
+            return $this->error($response, 10103, '您没有编辑权限');
+        }
+
         // 获取订阅列表
         $subscriptionArray = \App\Model\Subscription::getListByObjectId($pageId, 'page', 'update');
         $subscriptionArray = $subscriptionArray ?: [];
@@ -101,6 +106,11 @@ class SubscriptionController extends BaseController
             return $this->error($response, 10103, '您没有编辑权限');
         }
 
+        // 成员目录级权限：受限成员只能访问被授权目录（含子目录）下的页面
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page['cat_id'] ?? 0))) {
+            return $this->error($response, 10103, '您没有编辑权限');
+        }
+
         // 处理用户 ID 列表
         $uidsArray = [];
         if (!empty($uids)) {
@@ -150,6 +160,11 @@ class SubscriptionController extends BaseController
 
         // 检查编辑权限
         if (!$this->checkItemEdit($uid, $itemId)) {
+            return $this->error($response, 10103, '您没有编辑权限');
+        }
+
+        // 成员目录级权限：受限成员只能访问被授权目录（含子目录）下的页面
+        if (!$this->checkPageCatPermission($uid, $itemId, (int) ($page['cat_id'] ?? 0))) {
             return $this->error($response, 10103, '您没有编辑权限');
         }
 

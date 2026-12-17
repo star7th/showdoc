@@ -226,6 +226,11 @@ class FlowController extends BaseController
             return $this->error($response, 10303, '没有权限');
         }
 
+        // 成员目录级权限：受限成员只能操作被授权目录（含子目录）下的页面
+        if (!$this->checkPageCatPermission($uid, $pageItemId, (int) ($page['cat_id'] ?? 0))) {
+            return $this->error($response, 10302, '没有权限');
+        }
+
         // 获取该流程的最后一个页面的顺序号
         $sNumber = RunapiFlowPage::getLastSNumber($flowId) + 1;
 
@@ -274,6 +279,11 @@ class FlowController extends BaseController
 
         $pageItemId = (int) ($page['item_id'] ?? 0);
         if (!$this->checkItemEdit($uid, $pageItemId)) {
+            return $this->error($response, 10303, '没有权限');
+        }
+
+        // 成员目录级权限：受限成员只能操作被授权目录下的页面
+        if (!$this->checkPageCatPermission($uid, $pageItemId, (int) ($page['cat_id'] ?? 0))) {
             return $this->error($response, 10303, '没有权限');
         }
 
@@ -327,7 +337,13 @@ class FlowController extends BaseController
             $itemId = (int) ($flow->item_id ?? 0);
             foreach ($res as $key => &$value) {
                 $pageId = (int) ($value['page_id'] ?? 0);
-                $value['page_title'] = $this->getPageTitle($itemId, $pageId);
+                // 成员目录级权限：无目录权限的页面对受限成员不展示标题
+                $pageRow = Page::findById($pageId);
+                if ($pageRow && !$this->checkPageCatPermission($uid, (int) ($pageRow['item_id'] ?? $itemId), (int) ($pageRow['cat_id'] ?? 0))) {
+                    $value['page_title'] = '';
+                } else {
+                    $value['page_title'] = $this->getPageTitle($itemId, $pageId);
+                }
             }
             return $this->success($response, $res);
         }
@@ -365,6 +381,13 @@ class FlowController extends BaseController
 
         $dataArray = json_decode(htmlspecialchars_decode($orders), true);
         if ($dataArray) {
+            // 成员目录级权限：排序前整体校验涉及的页面，任一不在授权范围则拒绝
+            $ids = array_map(function ($order) {
+                return (int) ($order['id'] ?? 0);
+            }, $dataArray);
+            if (!$this->checkFlowPagesCatPermission($uid, (int) ($flow->item_id ?? 0), $ids)) {
+                return $this->error($response, 10303, '没有权限');
+            }
             RunapiFlowPage::updateSort($flowId, $dataArray);
             return $this->success($response, []);
         }
@@ -402,11 +425,54 @@ class FlowController extends BaseController
 
         $dataArray = json_decode(htmlspecialchars_decode($ids), true);
         if ($dataArray) {
+            // 成员目录级权限：启用前整体校验涉及的页面，任一不在授权范围则拒绝
+            $pageIds = array_map('intval', $dataArray);
+            if (!$this->checkFlowPagesCatPermission($uid, (int) ($flow->item_id ?? 0), $pageIds)) {
+                return $this->error($response, 10303, '没有权限');
+            }
             RunapiFlowPage::setEnabled($flowId, $dataArray);
             return $this->success($response, []);
         }
 
         return $this->success($response, []);
+    }
+
+    /**
+     * 成员目录级权限：校验一批流程页面记录（runapi_flow_page id）对应的页面，
+     * 任一页面不在被授权目录（含子目录）内则返回 false。
+     */
+    private function checkFlowPagesCatPermission(int $uid, int $itemId, array $flowPageIds): bool
+    {
+        $flowPageIds = array_values(array_filter(array_unique(array_map('intval', $flowPageIds))));
+        if (empty($flowPageIds)) {
+            return true;
+        }
+
+        // 未受限成员与基线一致，不逐行判定
+        if (!$this->isCatRestricted($uid, $itemId)) {
+            return true;
+        }
+
+        $rows = DB::table('runapi_flow_page')
+            ->whereIn('id', $flowPageIds)
+            ->get();
+        foreach ($rows as $row) {
+            $pageId = (int) ($row->page_id ?? 0);
+            if ($pageId <= 0) {
+                continue;
+            }
+            $pageRow = DB::table('page')
+                ->where('page_id', $pageId)
+                ->first(['item_id', 'cat_id']);
+            if (empty($pageRow)) {
+                // 页面已不存在（如被删除）时不再按目录判定，避免流程无法排序
+                continue;
+            }
+            if (!$this->checkPageCatPermission($uid, (int) $pageRow->item_id, (int) ($pageRow->cat_id ?? 0))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

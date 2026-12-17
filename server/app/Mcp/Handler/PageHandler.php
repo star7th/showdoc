@@ -164,7 +164,13 @@ class PageHandler extends McpHandler
       $query->where('cat_id', $catId);
     }
 
-    // 获取总数
+    // 成员目录级权限：受限成员在查询层过滤，保证 total 为可见总数且翻页不漏不重
+    $catCtx = $this->getMemberCatContext($itemId);
+    if ($catCtx['restricted']) {
+      $query->whereIn('cat_id', $catCtx['cat_ids']);
+    }
+
+    // 获取总数（已含目录权限过滤）
     $total = $query->count();
 
     // 分页获取
@@ -265,6 +271,8 @@ class PageHandler extends McpHandler
     // 检查读取权限：unique_key 分享链接路径豁免（链接本身即凭证）。
     if (!$viaShareLink) {
       $this->requirePageReadPermission($itemId);
+      // 成员目录级权限：受限成员只能访问被授权目录下的页面
+      $this->requirePageCatPermission($itemId, (int) ($pageRow->cat_id ?? 0));
     }
 
     // 使用 Page::findPageByCache 获取页面（带缓存，自动处理分表和解压）
@@ -609,6 +617,10 @@ class PageHandler extends McpHandler
         ->all();
 
       foreach ($pages as $p) {
+        // 成员目录级权限：受限成员仅能看到被授权目录下的页面
+        if (!$this->canAccessPageCat($itemId, (int) ($p->cat_id ?? 0))) {
+          continue;
+        }
         $result[] = [
           'page_id' => (int) $p->page_id,
           'page_title' => $p->page_title,
@@ -661,6 +673,10 @@ class PageHandler extends McpHandler
       }
 
       if ($matched) {
+        // 成员目录级权限：受限成员仅能看到被授权目录下的页面
+        if (!$this->canAccessPageCat($itemId, (int) ($p->cat_id ?? 0))) {
+          continue;
+        }
         // 生成 snippet：从匹配位置前后提取约 200 字
         $snippet = '';
         if ($searchMode === 'content' || $searchMode === 'all') {
@@ -1208,6 +1224,9 @@ MARKDOWN;
     // 处理目录（cat_id 优先于 cat_name，提前计算 cat_id 用于后续唯一性检查）
     $catId = $this->resolveCatId($itemId, $catIdParam, $catName);
 
+    // 成员目录级权限：受限成员只能在被授权目录下创建页面
+    $this->requirePageCatPermission($itemId, $catId);
+
     // 检查页面是否已存在（按 item_id + cat_id + page_title 判重，允许不同目录下存在同名页面）
     $existingPage = DB::table($tableName)
       ->where('item_id', $itemId)
@@ -1300,6 +1319,9 @@ MARKDOWN;
     if ($catName !== '') {
       $catId = $this->getOrCreateCatalog($itemId, $catName);
     }
+
+    // 成员目录级权限：受限成员只能在被授权目录下创建页面
+    $this->requirePageCatPermission($itemId, $catId);
 
     // 获取项目类型
     $item = DB::table('item')
@@ -1549,6 +1571,9 @@ MARKDOWN;
       $this->requireWritePermission($itemId);
     }
 
+    // 成员目录级权限：受限成员只能更新被授权目录下的页面
+    $this->requirePageCatPermission($itemId, (int) ($page->cat_id ?? 0));
+
     try {
     // 准备更新数据
     $updateData = [];
@@ -1572,6 +1597,8 @@ MARKDOWN;
     if ($catName !== '' || $catIdParam > 0) {
       $targetCatId = $this->resolveCatId($itemId, $catIdParam, $catName);
       $updateData['cat_id'] = $targetCatId;
+      // 成员目录级权限：目标目录同样需在授权范围内
+      $this->requirePageCatPermission($itemId, $targetCatId);
     }
 
     if ($pageTitle !== '') {
@@ -1845,6 +1872,9 @@ MARKDOWN;
     // 检查管理权限（仅项目管理员）
     $this->requireManagePermission($itemId);
 
+    // 成员目录级权限：受限管理员只能删除被授权目录下的页面
+    $this->requirePageCatPermission($itemId, (int) ($page->cat_id ?? 0));
+
     try {
       // 软删除页面
       DB::table('page')
@@ -1914,6 +1944,9 @@ MARKDOWN;
     // 检查读取权限
     $this->requirePageReadPermission($itemId);
 
+    // 成员目录级权限：受限成员只能读取被授权目录页面的历史
+    $this->requirePageCatPermission($itemId, (int) ($page->cat_id ?? 0));
+
     // 获取历史版本列表
     $limit = min(500, max(1, (int) ($params['limit'] ?? 20)));
     $historyList = PageHistory::getList($pageId, $limit);
@@ -1969,6 +2002,9 @@ MARKDOWN;
 
     // 检查读取权限
     $this->requirePageReadPermission($itemId);
+
+    // 成员目录级权限：受限成员只能读取被授权目录页面的历史版本
+    $this->requirePageCatPermission($itemId, (int) ($page->cat_id ?? 0));
 
     // 获取历史版本
     $historyPage = PageHistory::findById($pageId, $versionId);
@@ -2044,6 +2080,9 @@ MARKDOWN;
 
     // 检查读取权限
     $this->requirePageReadPermission($itemId);
+
+    // 成员目录级权限：受限成员只能对比被授权目录页面的历史版本
+    $this->requirePageCatPermission($itemId, (int) ($page->cat_id ?? 0));
 
     // 获取两个历史版本
     $version1 = PageHistory::findById($pageId, $versionId1);
@@ -2189,6 +2228,9 @@ MARKDOWN;
     // 检查写入权限
     $this->requireWritePermission($itemId);
 
+    // 成员目录级权限：受限成员只能恢复被授权目录下的页面
+    $this->requirePageCatPermission($itemId, (int) ($page->cat_id ?? 0));
+
     try {
     // 获取历史版本
     $historyPage = PageHistory::findById($pageId, $versionId);
@@ -2280,6 +2322,9 @@ MARKDOWN;
     // 检查编辑权限
     $this->requireWritePermission($itemId);
 
+    // 成员目录级权限：受限成员只能为被授权目录下的页面生成分享链接
+    $this->requirePageCatPermission($itemId, (int) ($page->cat_id ?? 0));
+
     // 删除旧的分享链接
     DB::table('single_page')->where('page_id', $pageId)->delete();
 
@@ -2334,6 +2379,9 @@ MARKDOWN;
     // 检查读取权限（防止越权获取其他项目的分享链接）
     $itemId = (int) $page->item_id;
     $this->requirePageReadPermission($itemId);
+
+    // 成员目录级权限：受限成员只能查询被授权目录页面的分享链接
+    $this->requirePageCatPermission($itemId, (int) ($page->cat_id ?? 0));
 
     // 查询 single_page 表
     $single = DB::table('single_page')
@@ -2395,6 +2443,9 @@ MARKDOWN;
 
     // 检查管理权限（仅项目管理员）
     $this->requireManagePermission($itemId);
+
+    // 成员目录级权限：受限管理员只能删除被授权目录页面的分享链接
+    $this->requirePageCatPermission($itemId, (int) ($page->cat_id ?? 0));
 
     // 删除分享链接
     DB::table('single_page')
@@ -2469,6 +2520,9 @@ MARKDOWN;
 
     // 检查写入权限
     $this->requireWritePermission($itemId);
+
+    // 成员目录级权限：受限成员只能更新被授权目录下的页面
+    $this->requirePageCatPermission($itemId, (int) ($pageRow->cat_id ?? 0));
 
     // 获取项目信息
     $item = Item::findById($itemId);

@@ -252,6 +252,17 @@ class CatalogController extends BaseController
                 return $this->error($response, 10103, '您没有编辑权限');
             }
 
+            // 成员目录级权限：受限成员只能在被授权目录（含子目录）内更新目录及其上级目录
+            if (!$this->checkPageCatPermission($uid, $itemId, $catId)) {
+                return $this->error($response, 10103, '您没有权限操作该目录');
+            }
+            // 目标为根级时，受限成员只能保留原本就在根级的授权目录，不能把子目录挪上来
+            if ($parentCatId > 0
+                   ? !$this->checkPageCatPermission($uid, $itemId, $parentCatId)
+                   : ($this->isCatRestricted($uid, $itemId) && (int) $cat->parent_cat_id !== 0)) {
+                return $this->error($response, 10103, '您没有权限操作该目录');
+            }
+
             $return = \App\Model\Catalog::save($catId, $itemId, $catName, $parentCatId, $sNumber);
             if (!$return) {
                 return $this->error($response, 10103, '更新失败');
@@ -327,6 +338,45 @@ class CatalogController extends BaseController
         $dataArray = json_decode(htmlspecialchars_decode($catsJson, ENT_QUOTES), true);
         if (!is_array($dataArray) || empty($dataArray)) {
             return $this->success($response, []);
+        }
+
+        // 成员目录级权限：批量调整前整体校验每个被操作目录/页面的源与目标目录，任一不在授权范围则整体拒绝
+        $catCheck = $this->isCatRestricted($uid, $itemId);
+        foreach ($dataArray as $value) {
+            if (!$catCheck) {
+                break;
+            }
+            $catId       = (int) ($value['cat_id'] ?? 0);
+            $parentCatId = (int) ($value['parent_cat_id'] ?? 0);
+            $pageId      = (int) ($value['page_id'] ?? 0);
+
+            if ($catId > 0) {
+                $catRow = DB::table('catalog')
+                    ->where('cat_id', $catId)
+                    ->where('item_id', $itemId)
+                    ->first();
+                if (!$catRow
+                    || !$this->checkPageCatPermission($uid, $itemId, $catId)
+                    // 目标为根级时，受限成员只能保留原本就在根级的授权目录，不能把子目录挪上来
+                    || ($parentCatId > 0
+                           ? !$this->checkPageCatPermission($uid, $itemId, $parentCatId)
+                           : ($this->isCatRestricted($uid, $itemId) && (int) $catRow->parent_cat_id !== 0))) {
+                    return $this->error($response, 10103, '您没有权限操作该目录');
+                }
+            }
+
+            if ($pageId > 0) {
+                $pageCatId = (int) (DB::table('page')
+                    ->where('page_id', $pageId)
+                    ->where('item_id', $itemId)
+                    ->value('cat_id') ?? 0);
+                if (!$this->checkPageCatPermission($uid, $itemId, $pageCatId)
+                    || ($parentCatId > 0
+                           ? !$this->checkPageCatPermission($uid, $itemId, $parentCatId)
+                           : $this->isCatRestricted($uid, $itemId))) {
+                    return $this->error($response, 10103, '您没有权限操作该页面');
+                }
+            }
         }
 
         foreach ($dataArray as $value) {
@@ -480,6 +530,11 @@ class CatalogController extends BaseController
             return $this->error($response, 10103, '您没有编辑权限');
         }
 
+        // 成员目录级权限：受限成员只能删除被授权目录（含子目录）下的目录
+        if (!$this->checkPageCatPermission($uid, $itemId, $catId)) {
+            return $this->error($response, 10103, '您没有权限操作该目录');
+        }
+
         \App\Model\ItemChangeLog::addLog(
             $uid,
             $itemId,
@@ -518,6 +573,11 @@ class CatalogController extends BaseController
 
         if (!$this->checkItemEdit($uid, $itemId)) {
             return $this->error($response, 10103, '您没有编辑权限');
+        }
+
+        // 成员目录级权限：受限成员只能查看被授权目录（含子目录）下的页面列表
+        if (!$this->checkPageCatPermission($uid, $itemId, $catId)) {
+            return $this->error($response, 10103, '您没有权限访问该目录下的页面');
         }
 
         $rows = DB::table('page')
@@ -578,6 +638,18 @@ class CatalogController extends BaseController
         // 源项目编辑权限
         if (!$this->checkItemEdit($uid, $fromItemId)) {
             return $this->error($response, 10103, '您没有源项目的编辑权限');
+        }
+
+        // 成员目录级权限：受限成员只能复制被授权目录（含子目录）的内容
+        if (!$this->checkPageCatPermission($uid, $fromItemId, $catId)) {
+            return $this->error($response, 10103, '您没有权限操作该目录下的页面');
+        }
+
+        // 复制目标位置同样须在授权范围内（根级对受限成员不可用）；受限成员复制到自己看不到的目录下会失去访问
+        if ($newPcatId > 0
+            ? !$this->checkPageCatPermission($uid, $destItemId, $newPcatId)
+            : $this->isCatRestricted($uid, $destItemId)) {
+            return $this->error($response, 10103, '您没有权限操作该目录下的页面');
         }
 
         // 复制目录树

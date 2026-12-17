@@ -616,6 +616,11 @@ GUEST_LIMIT;
         if ($itemId > 0 && $pageItemId !== $itemId) {
             return false;
         }
+        // 成员目录级权限：受限成员不可读取被限制目录（不含其授权范围）下的页面内容
+        $pageCatId = (int) ($page['cat_id'] ?? 0);
+        if (!$this->checkPageCatPermission($this->agentContextUid, $pageItemId, $pageCatId)) {
+            return false;
+        }
         // 关键：全局会话（$itemId=0）同样必须校验，不得跳过
         return $this->checkItemVisit($this->agentContextUid, $pageItemId);
     }
