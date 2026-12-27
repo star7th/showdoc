@@ -1258,6 +1258,9 @@ MARKDOWN;
         McpError::throw(McpError::OPERATION_FAILED, '创建页面失败');
       }
 
+      // 项目变更日志（#2626）
+      $this->logChange($itemId, 'create', 'page', (int) $pageId, $pageTitle);
+
       // 更新项目最后更新时间
       DB::table('item')
         ->where('item_id', $itemId)
@@ -1364,6 +1367,7 @@ MARKDOWN;
         'author_username' => $this->getUsername(),
       ];
 
+      // 本工具自行写库（不复用 createPage/updatePage），单独记录变更日志（#2626）
       if ($existingPage) {
         // 更新已存在的页面，复用 Page::savePage 确保内容压缩
         $pageId = (int) $existingPage->page_id;
@@ -1372,6 +1376,7 @@ MARKDOWN;
           McpError::throw(McpError::OPERATION_FAILED, '页面更新失败');
         }
         $message = '页面更新成功';
+        $this->logChange($itemId, 'update', 'page', $pageId, (string) $data['page_title']);
       } else {
         // 创建新页面，复用 Page::addPage 确保在 page 主表插入记录和内容压缩
         $pageId = Page::addPage($itemId, $data);
@@ -1379,6 +1384,7 @@ MARKDOWN;
           McpError::throw(McpError::OPERATION_FAILED, '页面创建失败');
         }
         $message = '页面创建成功';
+        $this->logChange($itemId, 'create', 'page', (int) $pageId, (string) $data['page_title']);
       }
 
       // 更新项目最后更新时间
@@ -1687,6 +1693,9 @@ MARKDOWN;
         McpError::throw(McpError::OPERATION_FAILED, '保存失败');
       }
 
+      // 项目变更日志（#2626；upsert_page / update_page_diff / batch_upsert_pages 复用此方法，自动继承）
+      $this->logChange($itemId, 'update', 'page', $pageId, (string) ($updateData['page_title'] ?? ($page->page_title ?? '')));
+
       // 更新项目最后更新时间
       DB::table('item')
         ->where('item_id', $itemId)
@@ -1875,12 +1884,20 @@ MARKDOWN;
     // 成员目录级权限：受限管理员只能删除被授权目录下的页面
     $this->requirePageCatPermission($itemId, (int) ($page->cat_id ?? 0));
 
-    try {
-      // 软删除页面
-      DB::table('page')
-        ->where('page_id', $pageId)
-        ->update(['is_del' => 1]);
+    // 变更日志用：删除前的页面标题
+    $pageTitle = (string) ($page->page_title ?? '');
 
+    // 改走 Page::softDeletePage（写 recycle 表 + is_del=1），与网页端删除一致，可在回收站恢复。
+    // softDeletePage 失败时静默返回 false，这里必须检查返回值，失败时不能报成功。
+    $deleted = Page::softDeletePage($pageId, $itemId, $this->getUid(), $this->getUsername());
+    if (!$deleted) {
+      McpError::throw(McpError::OPERATION_FAILED, '页面删除失败');
+    }
+
+    // 项目变更日志（#2626）：仅在真正删除成功后记录
+    $this->logChange($itemId, 'delete', 'page', $pageId, $pageTitle);
+
+    try {
       // 更新项目最后更新时间
       DB::table('item')
         ->where('item_id', $itemId)
@@ -2271,6 +2288,13 @@ MARKDOWN;
       if (!$ret) {
         McpError::throw(McpError::OPERATION_FAILED, '恢复版本失败');
       }
+
+      // 项目变更日志（#2626）：记为 update，备注恢复到哪个版本
+      $this->logChange(
+        $itemId, 'update', 'page', $pageId,
+        (string) ($updateData['page_title'] ?? ''),
+        '恢复到版本 ' . $versionId
+      );
 
       // 更新项目最后更新时间
       DB::table('item')

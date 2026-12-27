@@ -51,6 +51,26 @@ abstract class McpHandler
   }
 
   /**
+   * 写入项目变更日志（#2626：MCP 写操作与网页端一致记录变更）
+   *
+   * 仅供真正落盘的那一层（createPage/updatePage/deletePage 等）调用，
+   * upsert/diff/batch 等复用方自动继承，避免重复或遗漏。
+   * ItemChangeLog::addLog 内部已吞异常且对 uid<=0 直接返回 false，这里不再包 try/catch。
+   *
+   * @param int $itemId 项目 ID
+   * @param string $action 操作类型（create/update/delete）
+   * @param string $objectType 对象类型（page/catalog）
+   * @param int $objectId 对象 ID
+   * @param string $objectName 对象名称
+   * @param string $remark 备注
+   * @return void
+   */
+  protected function logChange(int $itemId, string $action, string $objectType, int $objectId, string $objectName = '', string $remark = ''): void
+  {
+    \App\Model\ItemChangeLog::addLog($this->getUid(), $itemId, $action, $objectType, $objectId, $objectName, $remark);
+  }
+
+  /**
    * 检查 Token 是否有读取权限
    *
    * @return bool

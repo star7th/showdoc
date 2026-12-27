@@ -227,6 +227,9 @@ class RunapiPageHandler extends McpHandler
         McpError::throw(McpError::OPERATION_FAILED, '创建页面失败');
       }
 
+      // 项目变更日志（#2626；upsert_runapi_page 复用此方法，自动继承）
+      $this->logChange($itemId, 'create', 'page', (int) $pageId, $pageTitle);
+
       DB::table('item')
         ->where('item_id', $itemId)
         ->update(['last_update_time' => $now]);
@@ -380,6 +383,9 @@ class RunapiPageHandler extends McpHandler
       if (!$ret) {
         McpError::throw(McpError::OPERATION_FAILED, '保存失败');
       }
+
+      // 项目变更日志（#2626）
+      $this->logChange($itemId, 'update', 'page', $pageId, (string) ($updateData['page_title'] ?? ($page->page_title ?? '')));
 
       DB::table('item')
         ->where('item_id', $itemId)

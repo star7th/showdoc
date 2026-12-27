@@ -153,6 +153,19 @@ $schema->create('page', function ($table) {
     $table->text('ext_info')->nullable();
 });
 
+// 回收站表（结构同生产 Upgrade.php 的建表语句）。
+// Page::softDeletePage 会写此表；Recycle::add 自己吞异常，不建表时删除仍“成功”，
+// 所以这里必须建表，测试才能断言“删除后进了回收站”。
+$schema->create('recycle', function ($table) {
+    $table->increments('id');
+    $table->integer('item_id')->default(0);
+    $table->integer('page_id')->default(0);
+    $table->string('page_title', 200)->default('');
+    $table->integer('del_by_uid')->default(0);
+    $table->string('del_by_username', 200)->default('');
+    $table->integer('del_time')->default(0);
+});
+
 // 开源版 ai_chat_sessions（与主版一致，无积分字段）
 $schema->create('ai_chat_sessions', function ($table) {
     $table->increments('id');

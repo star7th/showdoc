@@ -693,7 +693,7 @@ class McpServer
 
     $this->tools['delete_page'] = [
       'name' => 'delete_page',
-      'description' => '删除页面（软删除）。注意：当项目 item_type=6（看板）时，请使用 kanban_delete_task 删除任务；RunApi项目(item_type=3)的接口页面也可使用此工具删除',
+      'description' => '删除页面（软删除），删除后可在网页回收站恢复。注意：当项目 item_type=6（看板）时，请使用 kanban_delete_task 删除任务（delete_page 不清理看板任务顺序）；RunApi项目(item_type=3)的接口页面也可使用此工具删除',
       'inputSchema' => [
         'type' => 'object',
         'properties' => [

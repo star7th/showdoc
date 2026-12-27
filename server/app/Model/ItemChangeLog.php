@@ -139,7 +139,7 @@ class ItemChangeLog
      */
     public const MEMBER_VISIBLE_COMBOS = [
         'page'    => ['create', 'update', 'delete'],
-        'catalog' => ['create', 'update'],
+        'catalog' => ['create', 'update', 'delete'],
         'tree'    => ['drag'],
     ];
 

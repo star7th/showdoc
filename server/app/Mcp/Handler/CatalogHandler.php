@@ -353,6 +353,9 @@ class CatalogHandler extends McpHandler
       McpError::throw(McpError::OPERATION_FAILED, '目录创建失败');
     }
 
+    // 项目变更日志（#2626）
+    $this->logChange($itemId, 'create', 'catalog', (int) $result['cat_id'], (string) ($result['cat_name'] ?? $catName));
+
     // 清除项目菜单缓存
     \App\Model\Item::deleteCache($itemId);
 
@@ -423,6 +426,9 @@ class CatalogHandler extends McpHandler
       McpError::throw(McpError::OPERATION_FAILED, '目录更新失败');
     }
 
+    // 项目变更日志（#2626）
+    $this->logChange($itemId, 'update', 'catalog', $catId, $catName);
+
     // 清除项目菜单缓存
     \App\Model\Item::deleteCache($itemId);
 
@@ -473,6 +479,9 @@ class CatalogHandler extends McpHandler
     if (!$success) {
       McpError::throw(McpError::OPERATION_FAILED, '目录删除失败');
     }
+
+    // 项目变更日志（#2626）：只记目录本身一条，与网页端一致
+    $this->logChange($itemId, 'delete', 'catalog', $catId, (string) ($catalog->cat_name ?? ''));
 
     // 更新项目最后更新时间
     DB::table('item')
