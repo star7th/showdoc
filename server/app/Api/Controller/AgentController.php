@@ -1009,14 +1009,22 @@ class AgentController extends BaseController
             $assistantMsg = ['role' => 'assistant', 'content' => $content ?: ''];
             $assistantMsg['tool_calls'] = [];
             foreach ($toolCalls as $tc) {
+                // #2625：回填 arguments 时优先用模型产出的原始 JSON 字符串（解析阶段已校验为合法的对象 JSON），
+                // 否则用 (object) 强转兜底，避免空参数被序列化成 "[]"。
+                $rawArgs = $tc['function']['raw_arguments'] ?? null;
+                if (is_string($rawArgs) && $rawArgs !== '') {
+                    $argsJson = $rawArgs;
+                } elseif (is_array($tc['function']['arguments'])) {
+                    $argsJson = json_encode((object) $tc['function']['arguments'], JSON_UNESCAPED_UNICODE);
+                } else {
+                    $argsJson = (string) $tc['function']['arguments'];
+                }
                 $assistantMsg['tool_calls'][] = [
                     'id'       => $tc['id'],
                     'type'     => 'function',
                     'function' => [
                         'name'      => $tc['function']['name'],
-                        'arguments' => is_array($tc['function']['arguments'])
-                            ? json_encode($tc['function']['arguments'], JSON_UNESCAPED_UNICODE)
-                            : (string) $tc['function']['arguments'],
+                        'arguments' => $argsJson,
                     ],
                 ];
             }

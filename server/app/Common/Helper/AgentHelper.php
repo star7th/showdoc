@@ -1217,9 +1217,16 @@ GUEST_LIMIT;
             $args = $tc['function']['arguments'] ?? '';
             if (is_string($args) && $args !== '') {
                 $decoded = @json_decode($args, true);
+                $obj = @json_decode($args);
                 $tc['function']['arguments'] = is_array($decoded) ? $decoded : [];
+
+                // #2625：关联数组解码后，"{}" 与真空数组都变成 []，回填 assistant 消息时会被
+                // 序列化成 "[]"（部分 provider 要求 input 必须是对象而报 400）。这里在确认原始串
+                // 是合法 JSON 且顶层为对象时，另存原始串供回填使用；空串/null/非法/半截 JSON/顶层数组不存，回填时走兜底。
+                $tc['function']['raw_arguments'] = ($obj instanceof \stdClass) ? $args : null;
             } else {
                 $tc['function']['arguments'] = [];
+                $tc['function']['raw_arguments'] = null;
             }
         }
         unset($tc);
