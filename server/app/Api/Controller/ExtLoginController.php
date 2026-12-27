@@ -216,11 +216,12 @@ class ExtLoginController extends BaseController
         }
 
         // 检查 state 参数（CSRF 防护）
-        $state = $this->getParam($request, 'state', '');
-        if (empty($state) || (isset($_SESSION['oauth2state']) && $state !== $_SESSION['oauth2state'])) {
-            if (isset($_SESSION['oauth2state'])) {
-                unset($_SESSION['oauth2state']);
-            }
+        // fail-closed：会话里必须存过 state、请求必须带 state、且两者一致才通过。
+        // 无论成功失败都清除，state 只能用一次。
+        $state = $this->getParam($request, 'state', null);
+        $sessionState = $_SESSION['oauth2state'] ?? null;
+        unset($_SESSION['oauth2state']);
+        if (!is_string($state) || $state === '' || !is_string($sessionState) || !hash_equals($sessionState, $state)) {
             return $this->error($response, 10101, 'Invalid state');
         }
 
