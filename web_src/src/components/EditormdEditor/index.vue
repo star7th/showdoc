@@ -593,7 +593,7 @@ const loadEditormdDeps = async (editorPath: string): Promise<void> => {
       loadScript(`${editorPath}lib/jquery.mark.min.js`),
       loadScript(`${editorPath}lib/plantuml.js?v=2`),
       loadScript(`${editorPath}lib/view.min.js`),
-      loadScript(`${editorPath}lib/transform.min.js`)
+      loadScript(`${editorPath}lib/transform.min.js?v=2`)
     ])
 
     // 加载 editormd.js
