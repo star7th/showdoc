@@ -9,6 +9,7 @@ use App\Model\Page;
 use App\Model\Member;
 use App\Model\Runapi;
 use App\Model\ItemChangeLog;
+use App\Common\Helper\MarkdownSanitizer;
 use App\Common\Helper\FileHelper;
 use App\Common\Helper\Convert;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -192,7 +193,7 @@ class ExportController extends BaseController
                 $pageContent = $value['page_content'] ?? '';
                 $tmpContent = $convert->runapiToMd($pageContent);
                 $pageContent = $tmpContent ?: $pageContent;
-                $data .= htmlspecialchars_decode($parsedown->text($pageContent));
+                $data .= $this->renderPageHtmlForExport($parsedown, $pageContent);
                 $data .= '</div>';
                 $parent++;
             }
@@ -229,6 +230,17 @@ class ExportController extends BaseController
     }
 
     /**
+     * 渲染单页 Markdown 并净化（Word 导出共用管线：渲染 → decode → sanitize）。
+     * word() 与 renderCatalogPages() 的两处拼接点、以及导出净化测试都调用本方法，
+     * 保证测试与真实导出路径一致（防修复回退时测试仍绿）。
+     */
+    protected function renderPageHtmlForExport(\Parsedown $parsedown, string $markdown): string
+    {
+        // decode 会复活入库时的实体转义，输出前必须过白名单清洗防 XSS
+        return MarkdownSanitizer::sanitizeRenderedHtml(htmlspecialchars_decode($parsedown->text($markdown)));
+    }
+
+    /**
      * 递归渲染目录下的页面
      */
     private function renderCatalogPages($catalog, $parentNum, &$childNum, $parsedown, $convert, $level = 1): string
@@ -245,7 +257,7 @@ class ExportController extends BaseController
                 $pageContent = $page['page_content'] ?? '';
                 $tmpContent = $convert->runapiToMd($pageContent);
                 $pageContent = $tmpContent ?: $pageContent;
-                $data .= htmlspecialchars_decode($parsedown->text($pageContent));
+                $data .= $this->renderPageHtmlForExport($parsedown, $pageContent);
                 $data .= '</div>';
                 $childNum++;
             }

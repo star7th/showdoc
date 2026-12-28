@@ -698,6 +698,24 @@ class ExportHtmlController extends BaseController
      */
     private function sanitizeHtml(string $html): string
     {
+        // 代码块段（<pre>…</pre>）已由 MarkdownSanitizer::sanitizeRenderedHtml
+        // 做过 pre 感知净化并把代码内容重新实体化，本层的 on* 过滤不分 pre，
+        // 会把代码示例文本里的 onerror 等字样改坏（与页面渲染/导出 Word 不一致）。
+        // 切出 pre 段原样放回，只对其余部分做兑底过滤。
+        $segments = preg_split('~(<pre\b[^>]*>.*?</pre\s*>)~is', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if ($segments === false || count($segments) === 1) {
+            return $this->sanitizeHtmlSegment($html);
+        }
+        $out = '';
+        foreach ($segments as $i => $seg) {
+            $out .= ($i % 2 === 1) ? $seg : $this->sanitizeHtmlSegment($seg);
+        }
+        return $out;
+    }
+
+    /** 对非代码块段做安全过滤 */
+    private function sanitizeHtmlSegment(string $html): string
+    {
         // 移除script标签
         $html = preg_replace('/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/mi', '', $html);
 

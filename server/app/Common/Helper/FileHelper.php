@@ -21,7 +21,34 @@ class FileHelper
             return;
         }
 
-        $data = '<html xmlns:v="urn:schemas-microsoft-com:vml"
+        $data = self::wrapWordDocument($data);
+
+        $filepath = tmpfile();
+        $data = str_replace("<thead>\n<tr>", "<thead><tr style='background-color: rgb(0, 136, 204); color: rgb(255, 255, 255);'>", $data);
+        $data = str_replace("<pre><code", "<table width='100%' class='codestyle'><pre><code", $data);
+        $data = str_replace("</code></pre>", "</code></pre></table>", $data);
+        $data = str_replace("<img ", "<img style='max-width:500' ", $data);
+        $len = strlen($data);
+        fwrite($filepath, $data);
+        header("Content-type: application/octet-stream");
+        header("Content-Disposition: attachment; filename={$fileName}.doc");
+        header('Content-Description: File Transfer');
+        header('Content-Type: application/octet-stream');
+        header('Content-Disposition: attachment; filename=' . $fileName . '.doc');
+        header('Content-Transfer-Encoding: binary');
+        header('Expires: 0');
+        header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
+        header('Pragma: public');
+        header('Content-Length: ' . $len);
+        rewind($filepath);
+        echo fread($filepath, $len);
+    }
+
+    /** 拼接 Word 导出文档骨架（模板头不经过净化）。outputWord 的可测试部分：
+     *  导出净化测试用它拿真实模板头，避免测试自拼骨架与实现脱节。 */
+    public static function wrapWordDocument(string $data): string
+    {
+        return '<html xmlns:v="urn:schemas-microsoft-com:vml"
     xmlns:o="urn:schemas-microsoft-com:office:office"
     xmlns:w="urn:schemas-microsoft-com:office:word"
     xmlns="http://www.w3.org/TR/REC-html40">
@@ -53,26 +80,6 @@ class FileHelper
     <meta name=Originator content="Microsoft Word 11">
     <xml><w:WordDocument><w:View>Print</w:View></xml></head>
     <body>' . $data . '</body></html>';
-
-        $filepath = tmpfile();
-        $data = str_replace("<thead>\n<tr>", "<thead><tr style='background-color: rgb(0, 136, 204); color: rgb(255, 255, 255);'>", $data);
-        $data = str_replace("<pre><code", "<table width='100%' class='codestyle'><pre><code", $data);
-        $data = str_replace("</code></pre>", "</code></pre></table>", $data);
-        $data = str_replace("<img ", "<img style='max-width:500' ", $data);
-        $len = strlen($data);
-        fwrite($filepath, $data);
-        header("Content-type: application/octet-stream");
-        header("Content-Disposition: attachment; filename={$fileName}.doc");
-        header('Content-Description: File Transfer');
-        header('Content-Type: application/octet-stream');
-        header('Content-Disposition: attachment; filename=' . $fileName . '.doc');
-        header('Content-Transfer-Encoding: binary');
-        header('Expires: 0');
-        header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-        header('Pragma: public');
-        header('Content-Length: ' . $len);
-        rewind($filepath);
-        echo fread($filepath, $len);
     }
 
     /**

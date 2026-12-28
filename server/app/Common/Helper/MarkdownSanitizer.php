@@ -93,12 +93,110 @@ class MarkdownSanitizer
      *     （http(s)/mailto/tel/ftp 与相对路径放行，javascript:/data: 等替换为 #），
      *     判定前先实体解码，与浏览器同口径。
      * 常规排版标签（table/div/p/a/img/b 等）不受影响。
+     *
+     * 代码块保护：<pre>…</pre> 段先切出来不做上述净化，只把内部内容重新
+     * 转义后原样放回——代码块里写 <style>/<script> 等示例是技术文档常态，
+     * 必须以文本形式保留。未闭合的 <pre> 切不出分段，其后的内容仍走完整
+     * 净化（宁可多净化，不能因为一个未闭合 <pre> 把整页跳过）。
      */
     public static function sanitizeRenderedHtml(string $html): string
     {
-        // 1. 整块移除危险标签对（含内容）
+        // 0. 切出代码块段（成对的 <pre>…</pre>，非贪婪防跨块吞并）。
+        //    不切就会误伤代码块：外层管线的 htmlspecialchars_decode 已把
+        //    Parsedown 转义过的代码内容还原成原文，下面的整块删除会把代码块
+        //    里的 <style>/<script> 示例连内容清掉，同一页两个代码块分含
+        //    <style> / </style> 时还会把中间正文整段吞掉。
+        $segments = preg_split(
+            '~(<pre\b[^>]*>.*?</pre\s*>)~is',
+            $html,
+            -1,
+            PREG_SPLIT_DELIM_CAPTURE
+        );
+        if ($segments === false || count($segments) === 1) {
+            return self::sanitizeRenderedHtmlSegment($html);
+        }
+        $out = '';
+        foreach ($segments as $i => $seg) {
+            $out .= ($i % 2 === 1)
+                ? self::reEncodePreSegment($seg)
+                : self::sanitizeRenderedHtmlSegment($seg);
+        }
+        return $out;
+    }
+
+    /** 把切出的 <pre>…</pre> 代码段内部内容重新转义后原样放回。
+     *  进入本方法时代码内容已被外层管线 htmlspecialchars_decode 还原成原文，
+     *  直接放回会让代码示例里的 <script> 以真标签进入导出 HTML 并在浏览器
+     *  执行，因此必须重新转义成实体（与 Parsedown 渲染时的转义口径一致）。
+     *  Parsedown 的 <pre><code …>…</code></pre> 结构里只转义 <code> 内的
+     *  文本，<code> 标签本身原样保留（Word 导出靠它套 codestyle 样式）；
+     *  无 <code> 的裸 <pre> 则转义全部内部内容。 */
+    private static function reEncodePreSegment(string $seg): string
+    {
+        $handled = false;
+        $out = (string) preg_replace_callback(
+            '~^(<pre\b[^>]*>)(\s*<code\b[^>]*>)(.*)(</code\s*>\s*</pre\s*>)$~is',
+            function (array $m) use (&$handled) {
+                $handled = true;
+                return self::keepOnlyClassAttr($m[1])
+                    . self::keepOnlyClassAttr($m[2])
+                    . htmlspecialchars($m[3], ENT_QUOTES | ENT_HTML5, 'UTF-8')
+                    . $m[4];
+            },
+            $seg
+        );
+        // 命中与否只看正则是否匹配（$handled），不能用输出与输入是否相同判断：
+        // 代码内容不含需转义字符时输出恰好等于输入，会被误判为未命中而落入
+        // 裸 pre 分支，把 <code class="language-…"> 标签实体化成显示文本。
+        if ($handled) {
+            return $out;
+        }
+        return (string) preg_replace_callback(
+            '~^(<pre\b[^>]*>)(.*)(</pre\s*>)$~is',
+            function (array $m) {
+                return self::keepOnlyClassAttr($m[1])
+                    . htmlspecialchars($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8')
+                    . $m[3];
+            },
+            $seg
+        );
+    }
+
+    /** <pre>/<code> 开标签属性净化（保守方案）：只保留 class 属性，
+     *  其余属性（含 on* 事件属性、tabindex/autofocus 等）全部剥除。
+     *  不复用 on* 剥除 + URL 白名单那两步的原因：代码块开标签在产品语义上
+ *  只需要 class（language-… 高亮标记、Word codestyle 依赖的结构），
+ *  没有任何合法场景需要事件属性或 href/src；白名单比黑名单少一类
+ *  「未来新出现的事件/属性名被漏剥」的风险，且实现一次成型、无正则
+ *  绕过面（属性内塞 > 、未闭合引号等形态在整标签重建时自然消解）。 */
+    private static function keepOnlyClassAttr(string $openTag): string
+    {
+        if (!preg_match('~^<\s*([a-zA-Z]+)\b~', $openTag, $t)) {
+            return htmlspecialchars($openTag, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
+        $name = strtolower($t[1]);
+        $class = '';
+        if (preg_match('~\bclass\s*=\s*"([^"]*)"~i', $openTag, $c)) {
+            $class = $c[1];
+        } elseif (preg_match("~\bclass\s*=\s*'([^']*)'~i", $openTag, $c)) {
+            $class = $c[1];
+        } elseif (preg_match('~\bclass\s*=\s*([^\s>]+)~i', $openTag, $c)) {
+            $class = $c[1];
+        }
+        if ($class === '') {
+            return '<' . $name . '>';
+        }
+        return '<' . $name . ' class="' . htmlspecialchars($class, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '">';
+    }
+
+    /** 对非代码段做净化 */
+    private static function sanitizeRenderedHtmlSegment(string $html): string
+    {
+        // 1. 整块移除危险标签对（含内容）。style 也整块移除：CSS 文本在任何
+        //    消费方（页面渲染 / 导出 HTML / 导出 Word）都不应作为可见正文出现；
+        //    只删标签留文本会让样式表内容泄露到导出文档里。
         $html = (string) preg_replace(
-            '~<\s*(script|iframe|object|embed|form|base|noscript|template|frameset|svg|math|xmp|noembed|plaintext)\b[^>]*>.*?<\s*/\s*\1\s*>~is',
+            '~<\s*(script|iframe|object|embed|form|base|noscript|template|frameset|svg|math|xmp|noembed|plaintext|style)\b[^>]*>.*?<\s*/\s*\1\s*>~is',
             '',
             $html
         );
