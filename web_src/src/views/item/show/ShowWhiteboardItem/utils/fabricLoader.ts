@@ -37,7 +37,7 @@ export function useFabricLoader() {
       isLoading.value = true
 
       const script = document.createElement('script')
-      script.src = `${getStaticPath()}whiteboard/fabric.min.js`
+      script.src = `${getStaticPath()}whiteboard/fabric.min.js?v=20261229`
       script.onload = () => {
         isLoaded.value = true
         isLoading.value = false

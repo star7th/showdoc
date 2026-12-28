@@ -586,7 +586,7 @@ const loadEditormdDeps = async (editorPath: string): Promise<void> => {
     await Promise.all([
       loadScript(`${editorPath}lib/purify.min.js`),
       loadScript(`${editorPath}xss.min.js`),
-      loadScript(`${editorPath}lib/marked.min.js`),
+      loadScript(`${editorPath}lib/marked.min.js?v=20261229`),
       loadScript(`${editorPath}lib/underscore.min.js`),
       loadScript(`${editorPath}lib/sequence-diagram.min.js`),
       loadScript(`${editorPath}lib/jquery.flowchart.min.js`),
@@ -598,7 +598,7 @@ const loadEditormdDeps = async (editorPath: string): Promise<void> => {
 
     // 加载 editormd.js
     // ⚠️ 修改 editormd.js 文件后必须更新版本号，防止浏览器/CDN 缓存
-    const editormdJsUrl = `${editorPath}editormd.js?v=48`
+    const editormdJsUrl = `${editorPath}editormd.js?v=49`
     await loadScript(editormdJsUrl)
 
     // 验证 editormd 对象是否已注册到全局
@@ -804,8 +804,8 @@ graph LR
 
     // 设置 katex 路径
     editorConfig.katexURL = {
-      css: `${editorPathRef.value}katex/katex.min`,
-      js: `${editorPathRef.value}katex/katex.min`
+      css: `${editorPathRef.value}katex/katex.min?v=20261229`,
+      js: `${editorPathRef.value}katex/katex.min?v=20261229`
     }
 
     // 等待 DOM 准备好
@@ -821,7 +821,7 @@ graph LR
     if (props.mode === 'editor') {
       // 编辑模式：默认加载 mermaid
       if (!mermaidLoaded.value) {
-        await loadScript(`${editorPathRef.value}lib/mermaid.min.js`)
+        await loadScript(`${editorPathRef.value}lib/mermaid.min.js?v=20261229`)
         mermaidLoaded.value = true
       }
 
@@ -831,7 +831,7 @@ graph LR
       // 预览模式：按需加载 mermaid
       const needMermaid = (props.modelValue || '').toLowerCase().indexOf('mermaid') > -1
       if (needMermaid && !mermaidLoaded.value) {
-        await loadScript(`${editorPathRef.value}lib/mermaid.min.js`)
+        await loadScript(`${editorPathRef.value}lib/mermaid.min.js?v=20261229`)
         mermaidLoaded.value = true
       }
       instance = editormd.markdownToHTML(editorId.value, editorConfig)

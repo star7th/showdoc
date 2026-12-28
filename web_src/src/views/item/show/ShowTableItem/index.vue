@@ -413,7 +413,7 @@ const loadDependencies = async () => {
     ])
 
     // 加载 xlsx
-    await loadScript(`${staticPath}xspreadsheet/xlsx.full.min.js`)
+    await loadScript(`${staticPath}xspreadsheet/xlsx.full.min.js?v=20261229`)
 
     // 初始化
     dependenciesLoaded.value = true

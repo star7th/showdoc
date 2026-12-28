@@ -673,7 +673,7 @@
       editormd.loadScript(loadPath + 'codemirror/codemirror.min', function() {
         editormd.$CodeMirror = CodeMirror
 
-        editormd.loadScript(loadPath + 'codemirror/modes.min', function() {
+        editormd.loadScript(loadPath + 'codemirror/modes.min?v=20261229', function() {
           editormd.loadScript(loadPath + 'codemirror/addons.min', function() {
             _this.setCodeMirror()
 
@@ -4720,7 +4720,7 @@
       callback()
     }
 
-    css.href = fileName + '.css'
+    css.href = fileName.indexOf('?v=') > -1 ? fileName.replace('?v=', '.css?v=') : fileName + '.css'
 
     if (into === 'head') {
       document.getElementsByTagName('head')[0].appendChild(css)
@@ -4749,7 +4749,7 @@
     script = document.createElement('script')
     script.id = fileName.replace(/[\./]+/g, '-')
     script.type = 'text/javascript'
-    script.src = fileName + '.js'
+    script.src = fileName.indexOf('?v=') > -1 ? fileName.replace('?v=', '.js?v=') : fileName + '.js'
 
     if (editormd.isIE8) {
       script.onreadystatechange = function() {
