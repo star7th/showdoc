@@ -680,7 +680,7 @@
       editormd.loadScript(loadPath + 'codemirror/codemirror.min', function() {
         editormd.$CodeMirror = CodeMirror
 
-        editormd.loadScript(loadPath + 'codemirror/modes.min?v=20261229', function() {
+        editormd.loadScript(loadPath + 'codemirror/modes.min?v=20261229b', function() {
           editormd.loadScript(loadPath + 'codemirror/addons.min', function() {
             _this.setCodeMirror()
 
