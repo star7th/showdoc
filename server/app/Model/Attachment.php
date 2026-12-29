@@ -66,6 +66,7 @@ class Attachment
     private static array $blockedExtensions = [
         '.php', '.php3', '.php4', '.php5', '.phtml', '.pht',
         '.phps', '.php7', '.php8',
+        '.phar', '.pgif', '.phtm', '.inc',
         '.jsp', '.jspx', '.jspa', '.jsw', '.jsv',
         '.asp', '.aspx', '.asa', '.asax', '.ascx', '.ashx',
         '.cfm', '.cfml',
@@ -111,8 +112,22 @@ class Attachment
      */
     public static function isBlockedFilename(string $filename): bool
     {
+        $lower = strtolower($filename);
+
+        // 整文件名类危险文件：.user.ini（PHP-FPM/CGI 每目录 ini，可 auto_prepend_file 执行代码）、
+        // .htconfig（部分框架的敏感配置文件）。
+        foreach (['.user.ini', '.htconfig'] as $dangerName) {
+            if (str_ends_with($lower, $dangerName)) {
+                return true;
+            }
+        }
+
         $extensions = self::extractExtensions($filename);
         foreach ($extensions as $ext) {
+            // 前缀匹配：.php 开头的任何扩展名（.php、.php9、.php-s、.phpanything 等）一律拦
+            if (str_starts_with($ext, '.php')) {
+                return true;
+            }
             if (in_array($ext, self::$blockedExtensions, true)) {
                 return true;
             }
