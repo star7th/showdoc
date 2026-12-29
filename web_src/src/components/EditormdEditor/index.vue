@@ -576,9 +576,10 @@ const loadEditormdDeps = async (editorPath: string): Promise<void> => {
       loadScript(`${editorPath}lib/raphael.min.js`)
     ])
 
-    // 第二批：d3 和 flowchart
+    // 第二批：时序图脚本依赖 underscore，需提前加载
     await Promise.all([
       loadScript(`${editorPath}lib/d3@5.min.js`),
+      loadScript(`${editorPath}lib/underscore.min.js`),
       loadScript(`${editorPath}lib/flowchart.min.js?v=2`)
     ])
 
@@ -587,7 +588,6 @@ const loadEditormdDeps = async (editorPath: string): Promise<void> => {
       loadScript(`${editorPath}lib/purify.min.js`),
       loadScript(`${editorPath}xss.min.js`),
       loadScript(`${editorPath}lib/marked.min.js?v=20261229`),
-      loadScript(`${editorPath}lib/underscore.min.js`),
       loadScript(`${editorPath}lib/sequence-diagram.min.js`),
       loadScript(`${editorPath}lib/jquery.flowchart.min.js`),
       loadScript(`${editorPath}lib/jquery.mark.min.js`),
@@ -598,7 +598,7 @@ const loadEditormdDeps = async (editorPath: string): Promise<void> => {
 
     // 加载 editormd.js
     // ⚠️ 修改 editormd.js 文件后必须更新版本号，防止浏览器/CDN 缓存
-    const editormdJsUrl = `${editorPath}editormd.js?v=49`
+    const editormdJsUrl = `${editorPath}editormd.js?v=52`
     await loadScript(editormdJsUrl)
 
     // 验证 editormd 对象是否已注册到全局

@@ -1195,44 +1195,40 @@
   color: var(--editormd-text-color) !important;
 }
 
-/* CodeMirror 编辑器区域 - 需要调整 margin-top 以适配工具栏高度 */
-/* 工具栏是 absolute 定位，需要 !important 覆盖 editormd 库内联样式 */
+/* 编辑区和预览区的顶部位置由 Editor.md 根据工具栏实际高度设置 */
 .editormd .CodeMirror {
-  margin-top: 50px !important;
   border-right: 1px solid var(--editormd-border-color);
   display: block;
 }
 
 /* CodeMirror 编辑器区域 - 暗黑主题 */
 [data-theme="dark"] .editormd .CodeMirror {
-  margin-top: 50px !important;
   background-color: var(--editormd-code-bg) !important;
   color: var(--editormd-code-text) !important;
 }
 
-/* 预览区域 - 设置左边距，避免与编辑器太近 */
+/* 预览区域 */
 .editormd-preview,
 .editormd-preview-container {
   overflow-y: auto;
   display: block;
   background-color: var(--editormd-bg-primary);
-  padding: 20px;
 }
 
-/* 编辑模式下的预览区域 - 设置 top 和左边距 */
+/* 编辑模式下的预览区域 */
 .editormd .editormd-preview {
   position: absolute;
-  top: 37px;
   right: 0;
   width: 50%;
   overflow: auto;
-  padding-top: 20px;
-  padding-right: 20px;
-  padding-bottom: 20px;
-  padding-left: 40px;
   box-sizing: border-box;
   -webkit-box-sizing: border-box;
   -moz-box-sizing: border-box;
+}
+
+/* 只在预览正文设置内边距，与 CodeMirror 的上下和左右留白一致 */
+.editormd .editormd-preview > .editormd-preview-container {
+  padding: 4px 12px;
 }
 
 /* 确保编辑模式的预览区也有主题支持 */

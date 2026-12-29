@@ -414,6 +414,13 @@
 
   var timer, flowchartTimer
 
+  // 两栏内容高度不同，按各自可滚动的距离同步，确保首尾对齐。
+  function syncScroll(source, target) {
+    var range = source.scrollHeight - source.clientHeight
+    var progress = range > 0 ? source.scrollTop / range : 0
+    target.scrollTop = progress * (target.scrollHeight - target.clientHeight)
+  }
+
   editormd.prototype = editormd.fn = {
     state: {
       watching: false,
@@ -954,18 +961,7 @@
       cm.scrollTo(null, (coords.top + coords.bottom - clientHeight) / 2)
 
       if (settings.watch) {
-        var cmScroll = this.codeMirror.find('.CodeMirror-scroll')[0]
-        var height = $(cmScroll).height()
-        var scrollTop = cmScroll.scrollTop
-        var percent = scrollTop / cmScroll.scrollHeight
-
-        if (scrollTop === 0) {
-          preview.scrollTop(0)
-        } else if (scrollTop + height >= cmScroll.scrollHeight - 16) {
-          preview.scrollTop(preview[0].scrollHeight)
-        } else {
-          preview.scrollTop(preview[0].scrollHeight * percent)
-        }
+        syncScroll(cm.getScrollerElement(), preview[0])
       }
 
       cm.focus()
@@ -1776,7 +1772,6 @@
      */
 
     flowChartAndSequenceDiagramRender: function() {
-      var $this = this
       var settings = this.settings
       var previewContainer = this.previewContainer
 
@@ -1800,30 +1795,8 @@
           .sequenceDiagram({ theme: 'simple' })
       }
 
-      var preview = $this.preview
-      var codeMirror = $this.codeMirror
-      var codeView = codeMirror.find('.CodeMirror-scroll')
-
-      var height = codeView.height()
-      var scrollTop = codeView.scrollTop()
-      var percent = scrollTop / codeView[0].scrollHeight
-      var tocHeight = 0
-
-      preview.find('.markdown-toc-list').each(function() {
-        tocHeight += $(this).height()
-      })
-
-      var tocMenuHeight = preview.find('.editormd-toc-menu').height()
-      tocMenuHeight = !tocMenuHeight ? 0 : tocMenuHeight
-
-      if (scrollTop === 0) {
-        preview.scrollTop(0)
-      } else if (scrollTop + height >= codeView[0].scrollHeight - 16) {
-        preview.scrollTop(preview[0].scrollHeight)
-      } else {
-        preview.scrollTop(
-          (preview[0].scrollHeight + tocHeight + tocMenuHeight) * percent
-        )
+      if (settings.watch && settings.syncScrolling && !this.state.preview) {
+        syncScroll(this.cm.getScrollerElement(), this.preview[0])
       }
 
       return this
@@ -1929,29 +1902,7 @@
         codeMirror
           .find('.CodeMirror-scroll')
           .bind(mouseOrTouch('scroll', 'touchmove'), function(event) {
-            var height = $(this).height()
-            var scrollTop = $(this).scrollTop()
-            var percent = scrollTop / $(this)[0].scrollHeight
-
-            var tocHeight = 0
-
-            preview.find('.markdown-toc-list').each(function() {
-              tocHeight += $(this).height()
-            })
-
-            var tocMenuHeight = preview.find('.editormd-toc-menu').height()
-            tocMenuHeight = !tocMenuHeight ? 0 : tocMenuHeight
-
-            if (scrollTop === 0) {
-              preview.scrollTop(0)
-            } else if (scrollTop + height >= $(this)[0].scrollHeight - 16) {
-              preview.scrollTop(preview[0].scrollHeight)
-            } else {
-              preview.scrollTop(
-                (preview[0].scrollHeight + tocHeight + tocMenuHeight) * percent
-              )
-            }
-
+            syncScroll(this, preview[0])
             $.proxy(settings.onscroll, _this)(event)
           })
       }
@@ -1964,19 +1915,7 @@
 
       var previewBindScroll = function() {
         preview.bind(mouseOrTouch('scroll', 'touchmove'), function(event) {
-          var height = $(this).height()
-          var scrollTop = $(this).scrollTop()
-          var percent = scrollTop / $(this)[0].scrollHeight
-          var codeView = codeMirror.find('.CodeMirror-scroll')
-
-          if (scrollTop === 0) {
-            codeView.scrollTop(0)
-          } else if (scrollTop + height >= $(this)[0].scrollHeight) {
-            codeView.scrollTop(codeView[0].scrollHeight)
-          } else {
-            codeView.scrollTop(codeView[0].scrollHeight * percent)
-          }
-
+          syncScroll(this, _this.cm.getScrollerElement())
           $.proxy(settings.onpreviewscroll, _this)(event)
         })
       }
@@ -2016,13 +1955,6 @@
       }
 
       cm.on('change', function(_cm, changeObj) {
-        if (settings.watch) {
-          _this.previewContainer.css(
-            'padding',
-            settings.autoHeight ? '30px 20px 50px 40px' : '30px'
-          )
-        }
-
         timer = setTimeout(function() {
           clearTimeout(timer)
           _this.save()
@@ -2134,9 +2066,9 @@
         editor.css('width', typeof width === 'number' ? width + 'px' : width)
       }
 
-      if (settings.autoHeight && !state.fullscreen && !state.preview) {
+      var autoHeight = settings.autoHeight && !state.fullscreen && !state.preview
+      if (autoHeight) {
         editor.css('height', 'auto')
-        codeMirror.css('height', 'auto')
       } else {
         if (height) {
           editor.css(
@@ -2148,43 +2080,26 @@
         if (state.fullscreen) {
           editor.height($(window).height())
         }
-
-        if (settings.toolbar && !settings.readOnly) {
-          codeMirror
-            .css('margin-top', toolbar.height() + 1)
-            .height(editor.height() - toolbar.height())
-        } else {
-          codeMirror.css('margin-top', 0).height(editor.height())
-        }
       }
 
-      if (settings.watch) {
-        codeMirror.width(editor.width() / 2)
-        preview.width(!state.preview ? editor.width() / 2 : editor.width())
+      // 工具栏换行时计入所有行、内边距和边框，隐藏时高度为 0。
+      var toolbarHeight = toolbar && toolbar.length ? toolbar[0].offsetHeight : 0
+      var contentHeight = autoHeight
+        ? 'auto'
+        : Math.max(0, editor.height() - toolbarHeight)
+      codeMirror.css({
+        marginTop: toolbarHeight,
+        height: contentHeight,
+        width: settings.watch ? '50%' : '100%'
+      })
 
-        this.previewContainer.css(
-          'padding',
-          settings.autoHeight ? '30px 20px 50px 40px' : '30px'
-        )
-
-        if (settings.toolbar && !settings.readOnly) {
-          preview.css('top', toolbar.height() + 1)
-        } else {
-          preview.css('top', 0)
-        }
-
-        if (settings.autoHeight && !state.fullscreen && !state.preview) {
-          preview.height('')
-        } else {
-          var previewHeight =
-            settings.toolbar && !settings.readOnly
-              ? editor.height() - toolbar.height()
-              : editor.height()
-
-          preview.height(previewHeight)
-        }
+      if (settings.watch || state.preview) {
+        preview.css({
+          top: toolbarHeight,
+          width: state.preview ? '100%' : '50%',
+          height: autoHeight ? '' : contentHeight
+        })
       } else {
-        codeMirror.width(editor.width())
         preview.hide()
       }
 
@@ -2637,9 +2552,7 @@
         icon.removeClass(unWatchIcon).addClass(watchIcon)
       }
 
-      this.codeMirror
-        .css('border-right', '1px solid #ddd')
-        .width(this.editor.width() / 2)
+      this.codeMirror.css('border-right', '1px solid #ddd')
 
       timer = 0
 
@@ -2675,7 +2588,7 @@
         icon.removeClass(watchIcon).addClass(unWatchIcon)
       }
 
-      this.codeMirror.css('border-right', 'none').width(this.editor.width())
+      this.codeMirror.css('border-right', 'none')
 
       this.resize()
 
@@ -2776,8 +2689,6 @@
 
         if (!settings.watch) {
           this.save()
-        } else {
-          previewContainer.css('padding', '')
         }
 
         previewContainer.addClass(this.classPrefix + 'preview-active')
@@ -2785,7 +2696,7 @@
         preview.show().css({
           position: '',
           top: 0,
-          width: editor.width(),
+          width: '100%',
           height:
             settings.autoHeight && !this.state.fullscreen
               ? 'auto'
@@ -2834,20 +2745,8 @@
 
       previewContainer.removeClass(this.classPrefix + 'preview-active')
 
-      if (settings.watch) {
-        previewContainer.css('padding', '20px')
-      }
-
-      preview.css({
-        background: null,
-        position: 'absolute',
-        width: editor.width() / 2,
-        height:
-          settings.autoHeight && !this.state.fullscreen
-            ? 'auto'
-            : editor.height() - toolbar.height(),
-        top: settings.toolbar ? toolbar.height() : 0
-      })
+      preview.css({ background: null, position: 'absolute' })
+      this.resize()
 
       if (this.state.loaded) {
         $.proxy(settings.onpreviewed, this)()
