@@ -349,6 +349,20 @@
                 :placeholder="$t('admin.oauth2_scope_placeholder')"
               />
             </div>
+
+            <div class="form-row">
+              <label class="form-label">
+                {{ $t('admin.oauth2_username_fields') }}
+                <a-tooltip :title="$t('admin.oauth2_username_fields_tips')" placement="top">
+                  <QuestionCircleOutlined class="question-icon" />
+                </a-tooltip>
+              </label>
+              <CommonInput
+                v-model="oauth2Form.oauth2_form.username_fields"
+                class="form-input"
+                :placeholder="$t('admin.oauth2_username_fields_placeholder')"
+              />
+            </div>
           </div>
         </template>
 
@@ -481,6 +495,7 @@ const oauth2Form = reactive({
     userinfo_path: '',
     logout_redirect_uri: '',
     scope: '',
+    username_fields: '',
     verify_ssl: false
   }
 })

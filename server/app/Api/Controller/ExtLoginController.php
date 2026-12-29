@@ -113,26 +113,61 @@ class ExtLoginController extends BaseController
     }
 
     /**
+     * OAuth2 用户名字段的默认查找顺序。
+     * 安全性要求：默认值不能包含 name 这类用户可自行修改的显示名字段，
+     * 否则攻击者改显示名即可冒充他人账号（CVSS 8.1）。
+     */
+    private function defaultOauth2UsernameFields(): array
+    {
+        return ["preferred_username", "username", "login"];
+    }
+
+    /**
+     * 从 oauth2_form 配置解析用户名字段优先级列表（逗号分隔）。
+     * 未配置/空配置时回退到安全默认值。
+     */
+    private function parseOauth2UsernameFields(array $oauth2Form): array
+    {
+        $raw = trim((string) ($oauth2Form['username_fields'] ?? ''));
+        if ($raw === '') {
+            return $this->defaultOauth2UsernameFields();
+        }
+        $fields = array_values(array_filter(array_map('trim', explode(',', $raw)), function ($v) {
+            return $v !== '';
+        }));
+        return $fields ?: $this->defaultOauth2UsernameFields();
+    }
+
+    /**
      * 从 OAuth2 返回的用户信息中提取用户名
-     * 
+     *
+     * 安全修复（CVSS 8.1）：旧实现按 IdP 返回数组的键顺序取第一个命中的字段，
+     * Gitea 等平台 name（用户可改的显示名）排在 login 之前，改显示名即可登入他人账号。
+     * 现按管理员配置的字段优先级顺序查找，第一个非空、非数组值；配置为空时用安全默认顺序。
+     *
      * @param array $array 用户信息数组
+     * @param array|null $keysToCheck 用户名字段优先级列表，null 用默认值
      * @return string|false 用户名或 false
      */
-    private function getUserNameFromOAuth2(array $array)
+    private function getUserNameFromOAuth2(array $array, $keysToCheck = null)
     {
-        $keysToCheck = ["preferred_username", "name", "username", "login"];
+        if ($keysToCheck === null) {
+            $keysToCheck = $this->defaultOauth2UsernameFields();
+        }
 
-        foreach ($array as $key => $value) {
-            if (!is_array($value) && in_array($key, $keysToCheck, true)) {
-                if ($value) {
-                    return $value;
-                }
+        foreach ($keysToCheck as $key) {
+            if (!isset($array[$key]) || is_array($array[$key])) {
+                continue;
+            }
+            $value = $array[$key];
+            if ($value) {
+                return $value;
             }
         }
 
         foreach ($array as $value) {
             if (is_array($value)) {
-                $username = $this->getUserNameFromOAuth2($value);
+                $username = $this->getUserNameFromOAuth2($value, $keysToCheck);
                 if ($username) {
                     return $username;
                 }
@@ -287,9 +322,16 @@ class ExtLoginController extends BaseController
                 return $this->error($response, 10101, '登录成功但无法获取用户信息。' . implode('；', $attemptResults));
             }
 
-            $username = $this->getUserNameFromOAuth2($resArray);
+            $usernameFields = $this->parseOauth2UsernameFields($oauth2Form);
+            $username = $this->getUserNameFromOAuth2($resArray, $usernameFields);
             if (!$username) {
-                return $this->error($response, 10101, '返回信息中无法获取用户名。返回的内容如下：' . $res);
+                return $this->error(
+                    $response,
+                    10101,
+                    '未在 OAuth2 返回中找到用户名（查找字段：' . implode(', ', $usernameFields) . '）。如果你的平台只返回其他字段，请到 管理后台 → 登录设置 → OAuth2 → 用户名字段 填写。'
+                    . ' / Username not found in OAuth2 response (fields checked: ' . implode(', ', $usernameFields) . '). If your IdP only returns other fields, please set them in Admin → Login Settings → OAuth2 → Username Fields.'
+                    . ' 返回的内容如下：' . $res
+                );
             }
 
             // 查找或创建用户
