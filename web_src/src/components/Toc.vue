@@ -1,10 +1,10 @@
 <template>
-  <div class="toc-container" v-if="tocItems.length > 0 || isGenerating">
-    <div class="toc-toggle" @click="toggleToc">
+  <div class="toc-container" v-if="inline || tocItems.length > 0 || isGenerating">
+    <div v-if="!inline" class="toc-toggle" @click="toggleToc">
       <i class="fas fa-list"></i>
     </div>
-    <div class="toc-list" :class="{ 'is-open': isOpen }">
-      <div class="toc-header">
+    <div class="toc-list" :class="{ 'is-open': isOpen || inline, 'is-inline': inline }">
+      <div v-if="!inline" class="toc-header">
         <span>{{ $t('page.catalog') }}</span>
         <i class="fas fa-times" @click="toggleToc"></i>
       </div>
@@ -18,7 +18,7 @@
           <span>{{ item.text }}</span>
         </div>
         <div v-if="tocItems.length === 0 && !isGenerating" class="toc-empty">
-          {{ $t('page.no_catalog') }}
+          {{ $t('common.no_data') }}
         </div>
         <div v-if="isGenerating" class="toc-loading">
           <a-spin size="small" />
@@ -38,6 +38,8 @@ interface TocItem {
   level: number
 }
 
+defineProps<{ inline?: boolean }>()
+const emit = defineEmits<{ select: [] }>()
 const isOpen = ref(false)
 const activeId = ref('')
 const tocItems = ref<TocItem[]>([])
@@ -123,6 +125,7 @@ const generateToc = () => {
 const scrollToHeading = (anchorClass: string) => {
   const element = document.querySelector('.' + anchorClass)
   if (element) {
+    emit('select')
     const offset = 120
     const elementPosition = element.getBoundingClientRect().top
     const offsetPosition = elementPosition + window.pageYOffset - offset
@@ -336,6 +339,18 @@ onBeforeUnmount(() => {
   opacity: 1;
   visibility: visible;
   transform: translateY(0);
+}
+
+// 抽屉提供标题、边框和滚动区域
+.toc-list.is-inline {
+  position: static;
+  width: 100%;
+  border: 0;
+  box-shadow: none;
+
+  &, .toc-content {
+    max-height: none;
+  }
 }
 
 .toc-header {

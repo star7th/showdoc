@@ -1,5 +1,17 @@
 <template>
   <div class="header-right">
+    <a-tooltip v-if="showPages" :title="$t('item.op_page')" placement="bottom">
+      <button type="button" class="icon-item" :aria-label="$t('item.op_page')" @click="emit('openPages')">
+        <i class="fas fa-folder-tree"></i>
+      </button>
+    </a-tooltip>
+
+    <a-tooltip v-if="showToc" :title="$t('page.catalog')" placement="bottom">
+      <button type="button" class="icon-item" :aria-label="$t('page.catalog')" @click="emit('openToc')">
+        <i class="fas fa-list"></i>
+      </button>
+    </a-tooltip>
+
     <!-- 编辑页面 -->
     <a-tooltip v-if="itemInfo?.item_edit == 1 && pageId" :title="$t('page.edit_page')" placement="bottom">
       <div class="icon-item" @click="handleEdit">
@@ -121,6 +133,8 @@ import type { DropdownMenuItem } from '@/components/CommonDropdownMenu.vue'
 
 // Props
 interface Props {
+  showPages: boolean
+  showToc: boolean
   pageId?: number
   itemInfo?: any
   pageInfo?: any
@@ -136,6 +150,8 @@ const props = withDefaults(defineProps<Props>(), {
 
 // Emits
 const emit = defineEmits<{
+  openPages: []
+  openToc: []
   editPage: []
 }>()
 
@@ -355,6 +371,11 @@ const handleMenuClick = async ({ key }: { key: string }) => {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+button.icon-item {
+  border: 0;
+  padding: 0;
 }
 
 .icon-item {
