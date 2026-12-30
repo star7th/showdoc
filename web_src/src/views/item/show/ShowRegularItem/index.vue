@@ -1,23 +1,27 @@
 <template>
-  <div :class="['show-regular-item', device]" v-if="showComp">
+  <div class="show-regular-item" :class="{ mobile: isMobile }" v-if="showComp">
     <!-- 移动端占位元素（隐藏头部时防止内容跳变） -->
-    <div v-if="showMobileHeader" class="pos"></div>
+    <div v-if="isMobile" class="pos"></div>
 
     <!-- PC端头部 -->
-    <ItemHeader v-if="showPCHeader" :item-info="itemInfo">
+    <ItemHeader v-if="!isMobile" :item-info="itemInfo">
       <template #right>
         <ItemHeaderRight
           :page-id="currentPageId"
           :item-info="itemInfo"
           :page-info="pageInfo"
           :search-item="handleSearch"
+          :show-pages="pagesInDrawer"
+          :show-toc="tocInDrawer"
+          @open-pages="drawerVisible = true"
+          @open-toc="tocVisible = true"
         />
       </template>
     </ItemHeader>
 
     <!-- 移动端头部 -->
     <MobileHeader
-      v-if="showMobileHeader"
+      v-else
       v-model:drawerVisible="drawerVisible"
       :item-info="itemInfo"
       :search-item="handleSearch"
@@ -27,66 +31,57 @@
       @exit-fullscreen="exitFullscreen"
     />
 
-    <!-- 
-      移动端目录抽屉
-      注意：Ant Design Vue 3.x 使用 :visible 属性控制显示
-      不要使用 v-model:open（那是 4.x 的语法）
-    -->
+    <!-- 页面树收起后，窄桌面窗口和移动端共用抽屉 -->
     <a-drawer
+      v-if="pagesInDrawer"
+      force-render
       :visible="drawerVisible"
       @close="drawerVisible = false"
-      placement="right"
-      width="80%"
+      :placement="isMobile ? 'right' : 'left'"
+      :width="isMobile ? '80%' : 320"
       :closable="true"
       :mask-closable="true"
-      title="目录"
+      :title="isMobile ? t('item.catalog') : t('item.op_page')"
     >
-      <div class="drawer-content">
-        <CatalogTree
-          ref="catalogTreeRef"
-          :keyword="searchKeyword"
-          :item-info="itemInfo"
-          :get-page-content="handleGetPageContent"
-          :search-item="handleSearch"
-          @reload-item="handleReloadItem"
-        />
+      <div ref="drawerContent" class="drawer-content"></div>
+    </a-drawer>
 
-        <CatalogActions
-          v-if="itemInfo && isItemEditable"
-          :item-id="itemInfo.item_id"
-          :page-id="currentPageId"
-          :page-info="pageInfo"
-          :expand-all="expandAllCatalogs"
-          :collapse-all="collapseAllCatalogs"
-          :search-item="handleSearch"
-          @reload-item="handleReloadItem"
-        />
-      </div>
+    <a-drawer
+      v-if="tocInDrawer"
+      v-model:visible="tocVisible"
+      force-render
+      placement="right"
+      :title="t('page.catalog')"
+    >
+      <Toc :key="tocKey" inline @select="tocVisible = false" />
     </a-drawer>
 
     <!-- 主体内容 -->
     <div class="doc-container" id="doc-container">
       <!-- 左侧目录区 -->
-      <div id="left-side" v-if="showLeftSide">
-        <CatalogTree
-          ref="catalogTreeRef"
-          :keyword="searchKeyword"
-          :item-info="itemInfo"
-          :get-page-content="handleGetPageContent"
-          :search-item="handleSearch"
-          @reload-item="handleReloadItem"
-        />
+      <div id="left-side">
+        <!-- 缩放时移动同一棵页面树，保留当前选中页、搜索和展开状态 -->
+        <Teleport :to="drawerContent" :disabled="!pagesInDrawer || !drawerContent">
+          <CatalogTree
+            ref="catalogTreeRef"
+            :keyword="searchKeyword"
+            :item-info="itemInfo"
+            :get-page-content="handleGetPageContent"
+            :search-item="handleSearch"
+            @reload-item="handleReloadItem"
+          />
 
-        <CatalogActions
-          v-if="itemInfo && isItemEditable"
-          :item-id="itemInfo.item_id"
-          :page-id="currentPageId"
-          :page-info="pageInfo"
-          :expand-all="expandAllCatalogs"
-          :collapse-all="collapseAllCatalogs"
-          :search-item="handleSearch"
-          @reload-item="handleReloadItem"
-        />
+          <CatalogActions
+            v-if="itemInfo && isItemEditable"
+            :item-id="itemInfo.item_id"
+            :page-id="currentPageId"
+            :page-info="pageInfo"
+            :expand-all="expandAllCatalogs"
+            :collapse-all="collapseAllCatalogs"
+            :search-item="handleSearch"
+            @reload-item="handleReloadItem"
+          />
+        </Teleport>
       </div>
 
       <!-- 中间内容区 -->
@@ -109,7 +104,7 @@
             </a-tooltip>
             <span class="doc-actions">
               <a-tooltip
-                v-if="pageContent && !isMobile()"
+                v-if="pageContent && !isMobile"
                 :title="$t('page.show.copy_as_markdown_tooltip')"
               >
                 <i
@@ -123,7 +118,7 @@
                 @click="handleShowAttachment"
               />
               <i
-                v-if="currentPageId && !isMobile()"
+                v-if="currentPageId && !isMobile"
                 :class="isFullPage ? 'far fa-compress' : 'far fa-expand'"
                 class="full-page-icon"
                 @click="toggleFullPage"
@@ -167,14 +162,14 @@
             <!-- 页面反馈 -->
             <div id="feedback-area">
               <PageFeedback
-                v-if="currentPageId && itemInfo && !isMobile()"
+                v-if="currentPageId && itemInfo && !isMobile"
                 :page-id="currentPageId"
                 :item-info="itemInfo"
               />
             </div>
 
             <!-- 页面评论（移动端隐藏） -->
-            <div id="comment-area" v-if="!isMobile()">
+            <div id="comment-area" v-if="!isMobile">
               <PageComment
                 v-if="currentPageId && itemInfo"
                 :page-id="currentPageId"
@@ -186,7 +181,7 @@
       </div>
 
       <!-- 右侧目录区（TOC） -->
-      <div id="right-side" v-if="!isMobile() && !isFullPage">
+      <div id="right-side" v-if="!isMobile && !tocInDrawer">
         <Toc :key="tocKey" />
       </div>
     </div>
@@ -248,11 +243,9 @@ const itemStore = useItemStore()
 // Refs
 const catalogTreeRef = ref()
 const showComp = ref(true)
-const showPCHeader = ref(true)
-const showMobileHeader = ref(false)
-const showLeftSide = ref(true)
-const device = ref<'pc' | 'mobile'>('pc')
-const drawerVisible = ref(false) // 移动端目录抽屉显示状态
+const drawerContent = ref<HTMLElement | null>(null)
+const drawerVisible = ref(false)
+const tocVisible = ref(false)
 const hideHeader = ref(false) // 移动端隐藏头部
 const _lastScrollTop = ref(0) // 记录上次滚动位置
 const currentPageId = ref<number>(0)
@@ -270,11 +263,14 @@ const aiAssistantEnabled = ref(false) // AI 助手开关（控制空状态备选
 const _taskSaveTimer = ref<number | null>(null)
 const tocKey = ref(0) // 用于强制重新挂载 Toc 组件
 const _lastFetchTime = ref<Record<number, number>>({}) // 记录每个页面ID上次请求时间
-const lastLoadedPageId = ref(0) // 记录上一次加载的页面ID，用于移动端抽屉控制
+const lastLoadedPageId = ref(0)
 
 // Computed
-// 判断是否为移动设备或全屏模式
-const isMobile = () => window.innerWidth < 768 || isFullPage.value
+// 与下方原有布局断点一致，侧栏隐藏时才在桌面头部提供入口
+const viewportWidth = ref(window.innerWidth)
+const isMobile = computed(() => viewportWidth.value < 768 || isFullPage.value)
+const pagesInDrawer = computed(() => viewportWidth.value <= 1100 || isMobile.value)
+const tocInDrawer = computed(() => viewportWidth.value <= 1200 && !isMobile.value)
 
 // 打开「AI 接入」弹窗
 const handleAiAccess = async () => {
@@ -289,9 +285,9 @@ const isItemEditable = computed(() => {
 const handleGetPageContent = async (pageId: number) => {
   if (pageId <= 0) return
 
-  // 移动端：只有页面ID变化时才关闭抽屉
+  // 只有页面ID变化时才关闭抽屉
   // 这样可以避免 CatalogTree 初始化时自动加载默认页面导致抽屉关闭
-  if (isMobile() && drawerVisible.value && pageId !== lastLoadedPageId.value) {
+  if (drawerVisible.value && pageId !== lastLoadedPageId.value) {
     drawerVisible.value = false
   }
 
@@ -305,8 +301,6 @@ const handleGetPageContent = async (pageId: number) => {
     return
   }
   _lastFetchTime.value[pageId] = now
-
-  adaptScreen()
 
   // 只在搜索模式下请求路径信息
   const hasKeyword = !!searchKeyword.value
@@ -504,15 +498,27 @@ const handleReloadItem = () => {
   emit('reloadItem')
 }
 
-const adaptToMobile = () => {
-  showPCHeader.value = false
-  showMobileHeader.value = true
-  showLeftSide.value = false
-  device.value = 'mobile'
+const handleScreenChange = () => {
+  viewportWidth.value = window.innerWidth
 }
+
+watch(pagesInDrawer, () => {
+  drawerVisible.value = false
+})
+
+watch(tocInDrawer, () => {
+  tocVisible.value = false
+})
+
+watch(isMobile, () => {
+  drawerVisible.value = false
+  hideHeader.value = false
+  _lastScrollTop.value = window.scrollY
+})
+
 // 移动端滚动控制头部显示/隐藏
 const handleScroll = () => {
-  if (!isMobile()) return
+  if (!isMobile.value) return
 
   const scrollTop =
     document.documentElement.scrollTop ||
@@ -531,27 +537,8 @@ const handleScroll = () => {
   _lastScrollTop.value = scrollTop
 }
 
-const adaptScreen = () => {
-  if (isMobile()) {
-    adaptToMobile()
-  }
-}
-
 const toggleFullPage = () => {
   isFullPage.value = !isFullPage.value
-
-  if (isFullPage.value) {
-    // 进入全屏模式：切换到移动端，自动利用现有的移动端适配逻辑
-    adaptToMobile()
-    // 移动端模式下 hideHeader 会在滚动时自动控制
-  } else {
-    // 退出全屏：恢复 PC 端
-    showPCHeader.value = true
-    showMobileHeader.value = false
-    showLeftSide.value = true
-    device.value = 'pc'
-    hideHeader.value = false // 重置隐藏状态
-  }
 }
 
 // 退出全屏（刷新页面）
@@ -619,13 +606,13 @@ watch(
 
 // Lifecycle
 onMounted(() => {
-  adaptScreen()
-
+  window.addEventListener('resize', handleScreenChange)
   // 移动端添加滚动监听
   window.addEventListener('scroll', handleScroll)
 })
 
 onUnmounted(() => {
+  window.removeEventListener('resize', handleScreenChange)
   // 移除滚动监听
   window.removeEventListener('scroll', handleScroll)
 })
@@ -821,10 +808,6 @@ onUnmounted(() => {
   max-width: none;
   width: 100%;
   padding: 20px 16px;
-}
-
-.mobile #right-side {
-  display: none;
 }
 
 .mobile .doc-title {
